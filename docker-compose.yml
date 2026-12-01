@@ -55,7 +55,7 @@ services:
       - '127.0.0.1:${MAILPIT_PUBLISHED_PORT:-8025}:8025'
 
   web:
-    image: nginx:1.30-alpine@sha256:901e593c95dc85f5a729f5765516321366ef4ac401821431d408897e95287d0a
+    image: nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
     restart: unless-stopped
     volumes:
       - ./apps/web/public:/usr/share/nginx/html:ro
