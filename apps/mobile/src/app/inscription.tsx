@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { theme } from '@spinema/shared';
-import { Key } from '../../components/Key';
-import { Field } from '../../components/Field';
-import { Memo, Note } from '../../components/Memo';
-import { TextLink } from '../../components/TextLink';
-import { Wall } from '../../components/Wall';
-import { authClient, scheme } from '../../lib/auth';
-import { attempt } from '../../lib/authErrors';
-import { checkSignUp, toIsoDate, type SignUpErrors } from '../../lib/accountRules';
+import { Key } from '../components/Key';
+import { Field } from '../components/Field';
+import { Memo, Note } from '../components/Memo';
+import { TextLink } from '../components/TextLink';
+import { Wall } from '../components/Wall';
+import { authClient, scheme } from '../lib/auth';
+import { attempt } from '../lib/authErrors';
+import { checkSignUp, toIsoDate, type SignUpErrors } from '../lib/accountRules';
 
 /** Sign-up: e-mail, pseudo, birth date (15 years minimum), password of 12 characters or more. */
 export default function SignUp() {

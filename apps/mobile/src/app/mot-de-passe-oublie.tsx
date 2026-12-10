@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { Key } from '../../components/Key';
-import { Field } from '../../components/Field';
-import { Memo, Note } from '../../components/Memo';
-import { TextLink } from '../../components/TextLink';
-import { Wall } from '../../components/Wall';
-import { authClient, scheme } from '../../lib/auth';
-import { attempt } from '../../lib/authErrors';
+import { Key } from '../components/Key';
+import { Field } from '../components/Field';
+import { Memo, Note } from '../components/Memo';
+import { TextLink } from '../components/TextLink';
+import { Wall } from '../components/Wall';
+import { authClient, scheme } from '../lib/auth';
+import { attempt } from '../lib/authErrors';
 
 /**
  * Asks for a reset link. The answer is the same whether the address has an account or not,

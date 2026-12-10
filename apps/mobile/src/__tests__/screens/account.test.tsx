@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { authClient } from '../../lib/auth';
 import { saveSound } from '../../lib/settings';
-import ResetPassword from '../reinitialiser';
-import Me from '../moi';
+import ResetPassword from '../../app/reinitialiser';
+import Me from '../../app/moi';
 
 jest.mock('../../lib/auth', () => ({
   scheme: 'spinema-test',

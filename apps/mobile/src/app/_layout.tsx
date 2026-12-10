@@ -48,7 +48,10 @@ export default function RootLayout() {
           <Stack.Screen name="moi" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
-          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="connexion" />
+          <Stack.Screen name="inscription" />
+          <Stack.Screen name="verifie-ta-boite" />
+          <Stack.Screen name="mot-de-passe-oublie" />
         </Stack.Protected>
         {/* Reset link from the e-mail: works signed in or not. */}
         <Stack.Screen name="reinitialiser" />

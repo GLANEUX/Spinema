@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { authClient } from '../../lib/auth';
-import SignIn from '../(auth)/connexion';
-import SignUp from '../(auth)/inscription';
-import CheckInbox from '../(auth)/verifie-ta-boite';
-import ForgotPassword from '../(auth)/mot-de-passe-oublie';
+import SignIn from '../../app/connexion';
+import SignUp from '../../app/inscription';
+import CheckInbox from '../../app/verifie-ta-boite';
+import ForgotPassword from '../../app/mot-de-passe-oublie';
 
 jest.mock('../../lib/auth', () => ({
   scheme: 'spinema-test',
