@@ -11,16 +11,16 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@better-auth/expo": "1.7.27",
+    "@better-auth/expo": "1.7.29",
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.0",
     "@fastify/rate-limit": "^11.3.0",
     "@spinema/db": "workspace:*",
     "@spinema/shared": "workspace:*",
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.29",
     "better-call": "~1.4.6",
     "fastify": "^5.12.8",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.3",
     "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },
