@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Key } from '../../components/Key';
-import { Field } from '../../components/Field';
-import { Memo, Note } from '../../components/Memo';
-import { TextLink } from '../../components/TextLink';
-import { Wall } from '../../components/Wall';
-import { authClient } from '../../lib/auth';
-import { attempt } from '../../lib/authErrors';
+import { Key } from '../components/Key';
+import { Field } from '../components/Field';
+import { Memo, Note } from '../components/Memo';
+import { TextLink } from '../components/TextLink';
+import { Wall } from '../components/Wall';
+import { authClient } from '../lib/auth';
+import { attempt } from '../lib/authErrors';
 
 /** Sign-in with e-mail or pseudo (docs/comptes.md). The route guard opens the app once signed in. */
 export default function SignIn() {

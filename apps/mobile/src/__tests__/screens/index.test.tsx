@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
-import Home from '../index';
+import Home from '../../app/index';
 
 const health = (status: 'ok' | 'degraded') => ({
   status,

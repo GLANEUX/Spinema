@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Key } from '../../components/Key';
-import { Memo, Note } from '../../components/Memo';
-import { TextLink } from '../../components/TextLink';
-import { Wall } from '../../components/Wall';
-import { authClient, scheme } from '../../lib/auth';
-import { attempt } from '../../lib/authErrors';
+import { Key } from '../components/Key';
+import { Memo, Note } from '../components/Memo';
+import { TextLink } from '../components/TextLink';
+import { Wall } from '../components/Wall';
+import { authClient, scheme } from '../lib/auth';
+import { attempt } from '../lib/authErrors';
 
 /** After sign-up: the account opens once the e-mail address is confirmed. */
 export default function CheckInbox() {
