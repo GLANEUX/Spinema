@@ -82,7 +82,9 @@ const centred = (N, ratio, opts) => {
   const S = N * ratio;
   return cassette(S, (N - S) / 2, (N - S) / 2, opts);
 };
-const ADAPTIVE = 112 / 216; // cassette size in the 108 dp adaptive icon, inside the 66 dp safe circle
+// Launchers crop the 108 dp adaptive icon down to a 66 dp circle (or less): the whole
+// cassette, corners included, must fit in that circle. Largest square inside it: 66 / 108 / √2.
+const ADAPTIVE = 0.4;
 const files = {
   icon: [1024, wood(1024) + centred(1024, ADAPTIVE, { bare: true })],
   'android-icon-background': [512, wood(512)],
