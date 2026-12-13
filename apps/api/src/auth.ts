@@ -163,6 +163,8 @@ export function authOptions({ db, env, mailer, templates, rateLimit = true }: Au
         '/sign-in/email': { window: 60, max: 5 },
         '/sign-in/username': { window: 60, max: 5 },
         '/sign-up/email': { window: 60, max: 3 },
+        // Checked while typing a pseudo at sign-up (after a pause): a few per minute is plenty.
+        '/is-username-available': { window: 60, max: 30 },
         '/request-password-reset': { window: 300, max: 3 },
         '/reset-password': { window: 60, max: 5 },
         '/delete-user': { window: 60, max: 3 },

@@ -63,3 +63,27 @@ export function checkSignUp(input: SignUpInput, today: Date = new Date()): SignU
   }
   return errors;
 }
+
+/**
+ * A whole date typed or pasted at once ("05/03/2002", "5-3-2002", "05032002"), or null.
+ * Lets the three birth date boxes fill in one go.
+ */
+export function parseBirthInput(text: string): BirthDate | null {
+  const parts = /^\s*(\d{1,2})\D+(\d{1,2})\D+(\d{4})\s*$/.exec(text);
+  if (parts)
+    return { day: parts[1] as string, month: parts[2] as string, year: parts[3] as string };
+  const packed = /^\s*(\d{2})(\d{2})(\d{4})\s*$/.exec(text);
+  if (packed) {
+    return { day: packed[1] as string, month: packed[2] as string, year: packed[3] as string };
+  }
+  return null;
+}
+
+/** "YYYY-MM-DD" → the three boxes, zero-padded (from the calendar). */
+export function fromDate(date: Date): BirthDate {
+  return {
+    day: String(date.getDate()).padStart(2, '0'),
+    month: String(date.getMonth() + 1).padStart(2, '0'),
+    year: String(date.getFullYear()),
+  };
+}
