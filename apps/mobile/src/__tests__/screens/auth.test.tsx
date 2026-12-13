@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { authClient } from '../../lib/auth';
 import SignIn from '../../app/connexion';
@@ -11,6 +11,7 @@ jest.mock('../../lib/auth', () => ({
   authClient: {
     signIn: { email: jest.fn(), username: jest.fn() },
     signUp: { email: jest.fn() },
+    isUsernameAvailable: jest.fn(),
     sendVerificationEmail: jest.fn(),
     requestPasswordReset: jest.fn(),
   },
@@ -23,6 +24,7 @@ jest.mock('expo-router', () => ({
 const auth = authClient as unknown as {
   signIn: { email: jest.Mock; username: jest.Mock };
   signUp: { email: jest.Mock };
+  isUsernameAvailable: jest.Mock;
   sendVerificationEmail: jest.Mock;
   requestPasswordReset: jest.Mock;
 };
@@ -34,6 +36,7 @@ const press = (name: string) => fireEvent.press(screen.getByRole('button', { nam
 beforeEach(() => {
   jest.clearAllMocks();
   params.mockReturnValue({});
+  auth.isUsernameAvailable.mockResolvedValue({ data: { available: true }, error: null });
 });
 
 describe('Connexion', () => {
@@ -147,8 +150,89 @@ describe('Inscription', () => {
     await fill('5');
     await press('Créer mon compte');
     expect(await screen.findByText(/a déjà fuité sur internet/)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('link', { name: "J'ai déjà un compte" }));
+    await fireEvent.press(screen.getByRole('link', { name: 'Déjà un compte ? Je me connecte' }));
     expect(router.replace).toHaveBeenCalledWith('/connexion');
+  });
+});
+
+describe('Inscription, pendant la saisie', () => {
+  const leave = (label: string) => fireEvent(screen.getByLabelText(label), 'blur');
+
+  it('shows an error only once the field is left, and drops it as soon as it is fixed', async () => {
+    await render(<SignUp />);
+    await type('E-mail', 'lou@');
+    expect(screen.queryByText('Cette adresse e-mail ne semble pas valide.')).toBeNull();
+    await leave('E-mail');
+    expect(screen.getByText('Cette adresse e-mail ne semble pas valide.')).toBeTruthy();
+    await type('E-mail', 'lou@example.fr');
+    expect(screen.queryByText('Cette adresse e-mail ne semble pas valide.')).toBeNull();
+    expect(screen.getAllByLabelText('Valide').length).toBeGreaterThan(0);
+  });
+
+  it('counts the missing password characters', async () => {
+    await render(<SignUp />);
+    await type('Mot de passe', 'abcdefghij');
+    expect(screen.getByText(/Encore 2 caractères/)).toBeTruthy();
+    await type('Mot de passe', 'abcdefghijk');
+    expect(screen.getByText(/Encore 1 caractère\./)).toBeTruthy();
+    await type('Mot de passe', 'abcdefghijkl');
+    expect(screen.getByText('C’est assez long.')).toBeTruthy();
+  });
+
+  it('checks with the API that the pseudo is free, after a pause', async () => {
+    jest.useFakeTimers();
+    try {
+      await render(<SignUp />);
+      auth.isUsernameAvailable.mockResolvedValue({ data: { available: false }, error: null });
+      await type('Pseudo', 'Lou_42');
+      expect(screen.getByText('Je regarde s’il est libre…')).toBeTruthy();
+      expect(auth.isUsernameAvailable).not.toHaveBeenCalled();
+      await act(() => jest.advanceTimersByTimeAsync(600));
+      expect(auth.isUsernameAvailable).toHaveBeenCalledWith({ username: 'Lou_42' });
+      expect(screen.getByText('Ce pseudo est déjà pris.')).toBeTruthy();
+      auth.isUsernameAvailable.mockResolvedValue({ data: { available: true }, error: null });
+      await type('Pseudo', 'Lou_43');
+      await act(() => jest.advanceTimersByTimeAsync(600));
+      expect(screen.getByText('Il est libre, et il ne sera qu’à toi.')).toBeTruthy();
+      // A malformed pseudo is not sent; a network error says nothing.
+      await type('Pseudo', 'a');
+      await act(() => jest.advanceTimersByTimeAsync(600));
+      expect(auth.isUsernameAvailable).toHaveBeenCalledTimes(2);
+      auth.isUsernameAvailable.mockRejectedValue(new Error('offline'));
+      await type('Pseudo', 'Lou_44');
+      await act(() => jest.advanceTimersByTimeAsync(600));
+      expect(screen.getByText(/Il est unique/)).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('fills the three birth date boxes from one typed or pasted date', async () => {
+    await render(<SignUp />);
+    await type('Jour', '05032002');
+    expect(screen.getByLabelText('Jour').props.value).toBe('05');
+    expect(screen.getByLabelText('Mois').props.value).toBe('03');
+    expect(screen.getByLabelText('Année').props.value).toBe('2002');
+    await type('Jour', '7');
+    expect(screen.getByLabelText('Jour').props.value).toBe('07');
+    await type('Mois', '0412');
+    expect(screen.getByLabelText('Mois').props.value).toBe('04');
+    expect(screen.getByLabelText('Année').props.value).toBe('12');
+    await type('Jour', '1/2/2003');
+    expect(screen.getByLabelText('Année').props.value).toBe('2003');
+  });
+
+  it('opens the calendar and takes the picked date', async () => {
+    const { DateTimePickerAndroid } = jest.requireMock('@react-native-community/datetimepicker');
+    await render(<SignUp />);
+    await press('Choisir dans le calendrier');
+    const options = DateTimePickerAndroid.open.mock.calls[0][0];
+    await act(() => options.onChange({ type: 'dismissed' }, undefined));
+    expect(screen.getByLabelText('Année').props.value).toBe('');
+    await act(() => options.onChange({ type: 'set' }, new Date(2001, 1, 9)));
+    expect(screen.getByLabelText('Jour').props.value).toBe('09');
+    expect(screen.getByLabelText('Mois').props.value).toBe('02');
+    expect(screen.getByLabelText('Année').props.value).toBe('2001');
   });
 });
 

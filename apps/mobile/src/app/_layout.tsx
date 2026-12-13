@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import {
@@ -13,6 +14,7 @@ import { PermanentMarker_400Regular } from '@expo-google-fonts/permanent-marker'
 import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono';
 import { theme } from '@spinema/shared';
 import { authClient } from '../lib/auth';
+import { VariantRibbon } from '../components/VariantRibbon';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -38,7 +40,7 @@ export default function RootLayout() {
   const signedIn = Boolean(session);
 
   return (
-    <>
+    <KeyboardProvider>
       <StatusBar style="light" />
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.mur } }}
@@ -56,6 +58,7 @@ export default function RootLayout() {
         {/* Reset link from the e-mail: works signed in or not. */}
         <Stack.Screen name="reinitialiser" />
       </Stack>
-    </>
+      <VariantRibbon />
+    </KeyboardProvider>
   );
 }

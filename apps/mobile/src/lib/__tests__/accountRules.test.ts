@@ -1,4 +1,12 @@
-import { ageOn, checkPassword, checkSignUp, isOldEnough, toIsoDate } from '../accountRules';
+import {
+  ageOn,
+  checkPassword,
+  checkSignUp,
+  fromDate,
+  isOldEnough,
+  parseBirthInput,
+  toIsoDate,
+} from '../accountRules';
 
 const today = new Date(Date.UTC(2026, 10, 23)); // 23 November 2026, UTC like the API
 const valid = {
@@ -67,5 +75,19 @@ describe('sign-up form', () => {
     expect(checkSignUp({ ...valid, birth: { day: '', month: '', year: '' } }, today).birth).toMatch(
       /ne semble pas valide/,
     );
+  });
+});
+
+describe('a whole birth date at once', () => {
+  it('reads typed or pasted dates', () => {
+    expect(parseBirthInput('05/03/2002')).toEqual({ day: '05', month: '03', year: '2002' });
+    expect(parseBirthInput(' 5-3-2002 ')).toEqual({ day: '5', month: '3', year: '2002' });
+    expect(parseBirthInput('05032002')).toEqual({ day: '05', month: '03', year: '2002' });
+    expect(parseBirthInput('0503')).toBeNull();
+    expect(parseBirthInput('5/3')).toBeNull();
+  });
+
+  it('turns a calendar date into the three boxes', () => {
+    expect(fromDate(new Date(2001, 1, 9))).toEqual({ day: '09', month: '02', year: '2001' });
   });
 });
