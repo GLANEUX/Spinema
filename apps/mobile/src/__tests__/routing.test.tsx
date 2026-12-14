@@ -4,6 +4,7 @@ import { act, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { authClient } from '../lib/auth';
 import RootLayout from '../app/_layout';
+import TabsLayout from '../app/(tabs)/_layout';
 
 jest.mock('../lib/auth', () => ({
   scheme: 'spinema-test',
@@ -15,8 +16,12 @@ const useSession = (authClient as unknown as { useSession: jest.Mock }).useSessi
 const page = (name: string) => () => <Text>écran {name}</Text>;
 const routes = {
   _layout: RootLayout,
-  index: page('index'),
-  moi: page('moi'),
+  '(tabs)/_layout': TabsLayout,
+  '(tabs)/index': page('index'),
+  '(tabs)/etagere': page('etagere'),
+  '(tabs)/trouver': page('trouver'),
+  '(tabs)/moi': page('moi'),
+  'film/[id]': page('film'),
   reinitialiser: page('reinitialiser'),
   connexion: page('connexion'),
   inscription: page('inscription'),
@@ -29,11 +34,16 @@ describe('navigation guard', () => {
     // Signed out: every protected address lands on the sign-in screen (no "Unmatched Route").
     ['/', false, 'connexion'],
     ['/moi', false, 'connexion'],
+    ['/film/12', false, 'connexion'],
     ['/inscription', false, 'inscription'],
     // Signed in, including back from the verification e-mail link: the home screen.
     ['/', true, 'index'],
     ['/connexion?verifie=1', true, 'index'],
     ['/inscription', true, 'index'],
+    ['/etagere', true, 'etagere'],
+    ['/trouver', true, 'trouver'],
+    ['/moi', true, 'moi'],
+    ['/film/12', true, 'film'],
     // The reset link works either way.
     ['/reinitialiser?token=abc', false, 'reinitialiser'],
     ['/reinitialiser?token=abc', true, 'reinitialiser'],

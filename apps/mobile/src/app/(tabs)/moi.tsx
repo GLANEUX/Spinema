@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { theme } from '@spinema/shared';
-import { Key } from '../components/Key';
-import { Field } from '../components/Field';
-import { Memo, Note } from '../components/Memo';
-import { TextLink } from '../components/TextLink';
-import { Toggle } from '../components/Toggle';
-import { Wall } from '../components/Wall';
-import { authClient } from '../lib/auth';
-import { attempt } from '../lib/authErrors';
-import { loadSound, saveSound } from '../lib/settings';
+import { Key } from '../../components/Key';
+import { Field } from '../../components/Field';
+import { Memo, Note } from '../../components/Memo';
+import { TextLink } from '../../components/TextLink';
+import { Toggle } from '../../components/Toggle';
+import { Wall } from '../../components/Wall';
+import { authClient } from '../../lib/auth';
+import { attempt } from '../../lib/authErrors';
+import { loadSound, saveSound } from '../../lib/settings';
 
 /** « Moi » (mockup, profile): member card, settings memo, sign-out and account deletion. */
 export default function Me() {
@@ -107,7 +106,16 @@ export default function Me() {
         </View>
       )}
 
-      <TextLink label="Retour à la machine" light onPress={() => router.back()} />
+      <Memo title="À propos" tilt={0.5}>
+        <Note>
+          Les fiches, affiches et bandes-annonces viennent de TMDB. Spinema utilise l’API TMDB sans
+          être approuvé ni certifié par TMDB.
+        </Note>
+        <TextLink
+          label="themoviedb.org"
+          onPress={() => void Linking.openURL('https://www.themoviedb.org')}
+        />
+      </Memo>
     </Wall>
   );
 }

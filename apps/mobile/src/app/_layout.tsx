@@ -51,8 +51,9 @@ export default function RootLayout() {
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.mur } }}
       >
         <Stack.Protected guard={signedIn}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="moi" />
+          <Stack.Screen name="(tabs)" />
+          {/* The back of the box slides up over the tabs. */}
+          <Stack.Screen name="film/[id]" options={{ animation: 'slide_from_bottom' }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="connexion" />

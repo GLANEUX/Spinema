@@ -1,9 +1,10 @@
+import { Linking } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { authClient } from '../../lib/auth';
 import { saveSound } from '../../lib/settings';
 import ResetPassword from '../../app/reinitialiser';
-import Me from '../../app/moi';
+import Me from '../../app/(tabs)/moi';
 
 jest.mock('../../lib/auth', () => ({
   scheme: 'spinema-test',
@@ -96,8 +97,14 @@ describe('Moi', () => {
     await render(<Me />);
     await press('Se déconnecter');
     expect(auth.signOut).toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole('link', { name: 'Retour à la machine' }));
-    expect(router.back).toHaveBeenCalled();
+  });
+
+  it('credits TMDB and links to it', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await render(<Me />);
+    expect(screen.getByText(/sans être approuvé ni certifié par TMDB/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('link', { name: 'themoviedb.org' }));
+    expect(open).toHaveBeenCalledWith('https://www.themoviedb.org');
   });
 
   it('deletes the account only after confirming with the password', async () => {

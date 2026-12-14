@@ -1,0 +1,80 @@
+import { authClient } from '../auth';
+import {
+  FilmsError,
+  OFFLINE,
+  addToMyList,
+  getFilm,
+  getMyList,
+  messageOf,
+  removeFromMyList,
+  searchFilms,
+} from '../films';
+
+jest.mock('../auth', () => ({ authClient: { getCookie: jest.fn(async () => 'session=abc') } }));
+jest.mock('../api', () => ({ API_URL: 'https://api.test' }));
+
+const fetchMock = jest.spyOn(globalThis, 'fetch');
+const answer = (status: number, body?: unknown) =>
+  ({ status, ok: status < 400, json: async () => body }) as Response;
+
+beforeEach(() => fetchMock.mockReset());
+
+describe('films client', () => {
+  it('sends the session cookie to the Spinema API', async () => {
+    fetchMock.mockResolvedValue(answer(200, { page: 1, totalPages: 1, results: [] }));
+    await searchFilms('la cité', 2);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.test/films/search?q=la%20cit%C3%A9&page=2',
+      expect.objectContaining({
+        method: 'GET',
+        credentials: 'omit',
+        headers: expect.objectContaining({ cookie: 'session=abc' }),
+      }),
+    );
+    expect(authClient.getCookie).toHaveBeenCalled();
+  });
+
+  it('reads films, my list, and adds or removes', async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { tmdbId: 1 }));
+    expect(await getFilm(1)).toEqual({ tmdbId: 1 });
+    fetchMock.mockResolvedValueOnce(answer(200, { films: [{ tmdbId: 2 }] }));
+    expect(await getMyList()).toEqual([{ tmdbId: 2 }]);
+    fetchMock.mockResolvedValueOnce(answer(200, { film: { tmdbId: 3 } }));
+    await addToMyList(3);
+    expect(fetchMock.mock.calls[2]![1]).toMatchObject({ method: 'PUT' });
+    fetchMock.mockResolvedValueOnce(answer(204));
+    expect(await removeFromMyList(3)).toBeUndefined();
+    expect(fetchMock.mock.calls[3]![0]).toBe('https://api.test/me/a-voir/3');
+  });
+
+  it('turns failures into French messages', async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(403, { code: 'FILM_AGE_RESTRICTED', message: 'Pas à ton âge.' }),
+    );
+    await expect(getFilm(2)).rejects.toMatchObject({
+      status: 403,
+      code: 'FILM_AGE_RESTRICTED',
+      message: 'Pas à ton âge.',
+    });
+    fetchMock.mockResolvedValueOnce({
+      status: 502,
+      ok: false,
+      json: async () => {
+        throw new Error('html');
+      },
+    } as unknown as Response);
+    const error = await getFilm(2).catch((e: unknown) => e);
+    expect(messageOf(error)).toBe('Une erreur est survenue. Réessaie dans un instant.');
+    fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
+    await expect(getMyList()).rejects.toEqual(new FilmsError(OFFLINE, 0));
+    expect(messageOf(new Error('x'))).toBe('Une erreur est survenue. Réessaie dans un instant.');
+  });
+
+  it('lets an abort through untouched', async () => {
+    const ctrl = new AbortController();
+    ctrl.abort();
+    const abort = new Error('aborted');
+    fetchMock.mockRejectedValueOnce(abort);
+    await expect(getFilm(1, ctrl.signal)).rejects.toBe(abort);
+  });
+});
