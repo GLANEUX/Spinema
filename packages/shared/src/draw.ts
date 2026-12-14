@@ -18,7 +18,8 @@ export const CERTIFICATION_MIN_AGE: Record<Certification, number> = {
 export interface DrawFilm {
   tmdbId: number;
   certification: Certification | null;
-  runtime: number;
+  /** Minutes; `null` when TMDB does not know (such a film passes any runtime limit). */
+  runtime: number | null;
   genres: number[];
   /** User ids who have already watched this film. */
   seenBy: string[];
@@ -66,7 +67,8 @@ export function filterPool(
   const presentIds = members.map((m) => m.userId);
   return films.filter((film) => {
     if (film.certification === null ? hasMinor : !allowed.has(film.certification)) return false;
-    if (options.maxRuntime !== null && film.runtime > options.maxRuntime) return false;
+    if (options.maxRuntime !== null && film.runtime !== null && film.runtime > options.maxRuntime)
+      return false;
     if (options.genres.length > 0 && !film.genres.some((g) => options.genres.includes(g)))
       return false;
     if (options.excluded.includes(film.tmdbId)) return false;

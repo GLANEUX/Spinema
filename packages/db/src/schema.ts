@@ -273,3 +273,19 @@ export const collectionItem = pgTable(
   },
   (table) => [primaryKey({ columns: [table.collectionId, table.tmdbId] })],
 );
+
+// --- Slot machine (step 6) ---
+
+/**
+ * « À l'affiche »: the film a space accepted from the machine, one per space. Accepting another
+ * replaces it; it leaves when someone saw it or ejects it (PLAN.md « Résultat »).
+ */
+export const nowShowing = pgTable('now_showing', {
+  spaceId: uuid('space_id')
+    .primaryKey()
+    .references(() => space.id, { onDelete: 'cascade' }),
+  tmdbId: integer('tmdb_id')
+    .notNull()
+    .references(() => movie.tmdbId),
+  acceptedAt: timestamp('accepted_at').defaultNow().notNull(),
+});

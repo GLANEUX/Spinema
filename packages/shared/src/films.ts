@@ -139,3 +139,26 @@ export interface FilmSearch {
 /** Address of a TMDB image (posters: w342, backdrops: w780). */
 export const tmdbImage = (path: string, size: 'w185' | 'w342' | 'w780' | 'original' = 'w342') =>
   `https://image.tmdb.org/t/p/${size}${path}`;
+
+/** A film the machine may draw: what its filters need, and where it comes from. */
+export interface MachineFilm extends ShelfFilm {
+  runtime: number | null;
+  genres: number[];
+  /** In my « À voir ». */
+  inMyList: boolean;
+  /** My collections holding it. */
+  collectionIds: string[];
+}
+
+/** Everything the machine needs to draw locally in my personal space. */
+export interface MachineSetup {
+  /** My age: the certifications I may tick. */
+  age: number;
+  films: MachineFilm[];
+}
+
+/** « À l'affiche »: the film accepted from the machine, one per space. */
+export interface NowShowing {
+  film: FilmSummary;
+  acceptedAt: string;
+}

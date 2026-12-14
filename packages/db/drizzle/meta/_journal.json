@@ -29,6 +29,13 @@
       "when": 1797285260260,
       "tag": "0003_collections",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797288209057,
+      "tag": "0004_now_showing",
+      "breakpoints": true
     }
   ]
 }

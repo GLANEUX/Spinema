@@ -97,6 +97,12 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
       .insert(schema.watched)
       .values({ userId: user.id, tmdbId: row.tmdbId })
       .onConflictDoNothing();
+    // Seen: it leaves my « À l'affiche » (PLAN.md « Résultat »).
+    await db
+      .delete(schema.nowShowing)
+      .where(
+        and(eq(schema.nowShowing.spaceId, user.spaceId), eq(schema.nowShowing.tmdbId, row.tmdbId)),
+      );
     return { film: shelfFilm(row, true) };
   });
 
