@@ -4,8 +4,12 @@ import type { Database } from '@spinema/db';
 import { and, desc, eq, inArray, schema } from '@spinema/db';
 import {
   ageOn,
+  allowedCertifications,
   canSee,
+  DECADES,
+  DISCOVER_LISTS,
   frenchCertification,
+  GENRES,
   genreNames,
   type Film,
   type FilmSearch,
@@ -13,7 +17,7 @@ import {
 } from '@spinema/shared';
 import { fail, sessionUser } from './accounts';
 import type { Auth } from './auth';
-import { TmdbUnavailable, type Tmdb, type TmdbMovie } from './tmdb';
+import { MAX_TMDB_PAGE, TmdbUnavailable, type FoundIds, type Tmdb, type TmdbMovie } from './tmdb';
 
 /** A cached film is asked again to TMDB after a week (titles, posters, trailers change). */
 export const FILM_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
@@ -128,6 +132,18 @@ const searchQuery = z.object({
   q: z.string().trim().min(1).max(100),
   page: z.coerce.number().int().min(1).max(50).default(1),
 });
+const discoverQuery = z.object({
+  list: z.enum(DISCOVER_LISTS).default('populaires'),
+  genre: z.coerce
+    .number()
+    .int()
+    .refine((id) => id in GENRES)
+    .optional(),
+  decade: z.enum(DECADES.map((d) => d.key) as [string, ...string[]]).optional(),
+  page: z.coerce.number().int().min(1).max(MAX_TMDB_PAGE).default(1),
+});
+/** TMDB's French code for our TP. */
+const TMDB_FRENCH = { TP: 'U' } as Record<string, string>;
 
 /** What the film routes share: the cache, the signed-in member, the usual errors. */
 export function createFilmContext(deps: FilmsDeps) {
@@ -246,19 +262,52 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
       if (!query.success) return badRequest(reply, 'Tape un titre (100 caractères au plus).');
       const user = await member(request, reply);
       if (!user) return reply;
-      const result = await withTmdb(reply, async () => {
-        const found = await tmdb.search(query.data.q, query.data.page);
-        return { found, rows: await films.many(found.ids) };
-      });
-      if (!result.ok) return reply;
-      const { found, rows } = result.value;
-      const body: FilmSearch = {
-        page: found.page,
-        totalPages: found.totalPages,
-        // A minor never sees what is above their age, nor unrated films (PLAN.md).
-        results: rows.filter((row) => canSee(row.certification, user.age)).map(summary),
-      };
-      return body;
+      return listPage(reply, user.age, () => tmdb.search(query.data.q, query.data.page));
+    },
+  );
+
+  /** One page of TMDB ids as film summaries, without what is too old for this person. */
+  async function listPage(reply: FastifyReply, age: number, find: () => Promise<FoundIds>) {
+    const result = await withTmdb(reply, async () => {
+      const found = await find();
+      return { found, rows: await films.many(found.ids) };
+    });
+    if (!result.ok) return reply;
+    const { found, rows } = result.value;
+    const body: FilmSearch = {
+      page: found.page,
+      totalPages: found.totalPages,
+      // A minor never sees what is above their age, nor unrated films (PLAN.md).
+      results: rows.filter((row) => canSee(row.certification, age)).map(summary),
+    };
+    return body;
+  }
+
+  // « Trouver » with nothing typed: this week's trends, or the catalogue by popularity or rating.
+  app.get(
+    '/films/discover',
+    { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const query = discoverQuery.safeParse(request.query);
+      if (!query.success) return badRequest(reply, 'Ce rayon n’existe pas.');
+      const user = await member(request, reply);
+      if (!user) return reply;
+      const { list, genre, decade, page } = query.data;
+      if (list === 'tendances') return listPage(reply, user.age, () => tmdb.trending(page));
+      const years = DECADES.find((d) => d.key === decade);
+      // For a minor, TMDB already leaves out what is too old, so pages are not half empty.
+      const allowed = allowedCertifications(user.age);
+      const highest = allowed[allowed.length - 1] as string;
+      return listPage(reply, user.age, () =>
+        tmdb.discover({
+          page,
+          sort: list === 'mieux-notes' ? 'top' : 'popular',
+          genre,
+          fromYear: years?.from,
+          toYear: years?.to,
+          maxCertification: user.age < 18 ? (TMDB_FRENCH[highest] ?? highest) : undefined,
+        }),
+      );
     },
   );
 

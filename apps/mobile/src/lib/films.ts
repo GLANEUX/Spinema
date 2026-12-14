@@ -1,4 +1,6 @@
 import type {
+  DecadeKey,
+  DiscoverList,
   Category,
   CollectionSummary,
   Film,
@@ -61,6 +63,20 @@ export type ListedFilm = ShelfFilm & { addedAt: string };
 
 export const searchFilms = (query: string, page: number, signal?: AbortSignal) =>
   request<FilmSearch>(`/films/search?q=${encodeURIComponent(query)}&page=${page}`, { signal });
+
+export interface Shelf {
+  list: DiscoverList;
+  genre: number | null;
+  decade: DecadeKey | null;
+}
+
+/** « Trouver » with nothing typed: trends, or the catalogue by popularity or rating. */
+export function discoverFilms(shelf: Shelf, page: number, signal?: AbortSignal) {
+  const params = new URLSearchParams({ list: shelf.list, page: String(page) });
+  if (shelf.genre !== null) params.set('genre', String(shelf.genre));
+  if (shelf.decade !== null) params.set('decade', shelf.decade);
+  return request<FilmSearch>(`/films/discover?${params.toString()}`, { signal });
+}
 
 export const getFilm = (tmdbId: number, signal?: AbortSignal) =>
   request<Film>(`/films/${tmdbId}`, { signal });

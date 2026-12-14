@@ -44,10 +44,11 @@ const catalogue = new Map<number, TmdbMovie>([
   [4, movie(4, { ...rated('TP') })],
 ]);
 
+const nothing = async () => ({ page: 1, totalPages: 1, ids: [] });
 const tmdb: Tmdb = {
-  async search() {
-    return { page: 1, totalPages: 1, ids: [] };
-  },
+  search: nothing,
+  trending: nothing,
+  discover: nothing,
   async movie(id) {
     return catalogue.get(id) ?? null;
   },

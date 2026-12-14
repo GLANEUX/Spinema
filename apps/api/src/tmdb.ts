@@ -65,7 +65,33 @@ export interface Tmdb {
   search(query: string, page: number): Promise<{ page: number; totalPages: number; ids: number[] }>;
   /** Everything about one film, or null when TMDB does not know it. */
   movie(id: number): Promise<TmdbMovie | null>;
+  /** The films everyone talks about this week. */
+  trending(page: number): Promise<FoundIds>;
+  /** Films by popularity or rating, narrowed by genre, years and French certification. */
+  discover(options: DiscoverOptions): Promise<FoundIds>;
 }
+
+export interface FoundIds {
+  page: number;
+  totalPages: number;
+  ids: number[];
+}
+
+export interface DiscoverOptions {
+  page: number;
+  sort: 'popular' | 'top';
+  genre?: number;
+  /** First and last year of release, both included. */
+  fromYear?: number | null;
+  toYear?: number;
+  /** The highest French certification to show (TMDB's own codes: U, 10, 12, 16, 18). */
+  maxCertification?: string;
+}
+
+/** TMDB answers at most 500 pages for lists. */
+export const MAX_TMDB_PAGE = 500;
+/** « Mieux notés »: below this many votes, a 10/10 means nothing. */
+const MIN_VOTES = 300;
 
 export function createTmdb({
   token,
@@ -100,6 +126,15 @@ export function createTmdb({
     return parsed.data;
   }
 
+  function found(body: unknown, page: number): FoundIds {
+    const list = parse(searchSchema, body ?? { page, total_pages: 0, results: [] });
+    return {
+      page: list.page,
+      totalPages: Math.min(list.total_pages, MAX_TMDB_PAGE),
+      ids: list.results.map((r) => r.id),
+    };
+  }
+
   return {
     async search(query, page) {
       const body = await get('/search/movie', {
@@ -108,12 +143,31 @@ export function createTmdb({
         language: 'fr-FR',
         include_adult: 'false',
       });
-      const found = parse(searchSchema, body ?? { page, total_pages: 0, results: [] });
-      return {
-        page: found.page,
-        totalPages: found.total_pages,
-        ids: found.results.map((r) => r.id),
+      return found(body, page);
+    },
+    async trending(page) {
+      return found(
+        await get('/trending/movie/week', { page: String(page), language: 'fr-FR' }),
+        page,
+      );
+    },
+    async discover({ page, sort, genre, fromYear, toYear, maxCertification }) {
+      const params: Record<string, string> = {
+        page: String(page),
+        language: 'fr-FR',
+        include_adult: 'false',
+        include_video: 'false',
+        sort_by: sort === 'top' ? 'vote_average.desc' : 'popularity.desc',
       };
+      if (sort === 'top') params['vote_count.gte'] = String(MIN_VOTES);
+      if (genre) params.with_genres = String(genre);
+      if (fromYear) params['primary_release_date.gte'] = `${fromYear}-01-01`;
+      if (toYear) params['primary_release_date.lte'] = `${toYear}-12-31`;
+      if (maxCertification) {
+        params.certification_country = 'FR';
+        params['certification.lte'] = maxCertification;
+      }
+      return found(await get('/discover/movie', params), page);
     },
     async movie(id) {
       const body = await get(`/movie/${id}`, {

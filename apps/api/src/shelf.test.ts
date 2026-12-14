@@ -46,10 +46,11 @@ const catalogue = new Map<number, TmdbMovie>([
 ]);
 
 let down = false;
+const nothing = async () => ({ page: 1, totalPages: 1, ids: [] });
 const tmdb: Tmdb = {
-  async search() {
-    return { page: 1, totalPages: 1, ids: [] };
-  },
+  search: nothing,
+  trending: nothing,
+  discover: nothing,
   async movie(id) {
     if (down) throw new TmdbUnavailable('down');
     return catalogue.get(id) ?? null;

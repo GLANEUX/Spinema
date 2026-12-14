@@ -136,6 +136,22 @@ export interface FilmSearch {
   results: FilmSummary[];
 }
 
+/** How « Trouver » sorts the crate when nothing is typed (PLAN.md « Découverte »). */
+export const DISCOVER_LISTS = ['tendances', 'populaires', 'mieux-notes'] as const;
+export type DiscoverList = (typeof DISCOVER_LISTS)[number];
+
+/** The decade labels of « Trouver », newest first; `from` null = everything before `to`. */
+export const DECADES = [
+  { key: '2020', label: 'années 2020', from: 2020, to: 2029 },
+  { key: '2010', label: 'années 2010', from: 2010, to: 2019 },
+  { key: '2000', label: 'années 2000', from: 2000, to: 2009 },
+  { key: '1990', label: 'années 90', from: 1990, to: 1999 },
+  { key: '1980', label: 'années 80', from: 1980, to: 1989 },
+  { key: '1970', label: 'années 70', from: 1970, to: 1979 },
+  { key: 'avant-1970', label: 'avant 1970', from: null, to: 1969 },
+] as const;
+export type DecadeKey = (typeof DECADES)[number]['key'];
+
 /** Address of a TMDB image (posters: w342, backdrops: w780). */
 export const tmdbImage = (path: string, size: 'w185' | 'w342' | 'w780' | 'original' = 'w342') =>
   `https://image.tmdb.org/t/p/${size}${path}`;
