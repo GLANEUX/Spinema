@@ -1,14 +1,22 @@
 import type { MailTemplates } from '../mail-contract';
 
-// Colours of the charte (design/charte-graphique.html).
+// Colours of the charte (design/charte-graphique.html), the same as the app (packages/shared theme).
 const C = {
-  cream: '#f7f2e6',
-  brown: '#2b211a',
-  gold: '#d9a441',
-  ink: '#1d1b2e',
-  muted: '#5c5546',
+  wall: '#2B211A',
+  wallStripe: '#30251D',
+  paper: '#F7F2E6',
+  ink: '#1D1B2E',
+  text: '#4A443C',
+  muted: '#6B6358',
+  dust: '#A59B90',
+  mustard: '#D9A441',
+  mustardEdge: '#8C6A28',
+  pin: '#6FA3A0',
+  stripes: ['#A8453A', '#F08A3C', '#D9A441', '#6FA3A0'],
 };
+// Fonts every mail client has; the marker font shows where the client allows it (Apple Mail).
 const FONT = "'Helvetica Neue', Arial, sans-serif";
+const MARKER = "'Permanent Marker', 'Marker Felt', 'Comic Sans MS', cursive";
 
 const ENTITIES: Record<string, string> = {
   '&': '&amp;',
@@ -19,35 +27,88 @@ const ENTITIES: Record<string, string> = {
 };
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ENTITIES[c] ?? c);
 
-const paragraph = (html: string) =>
-  `<p style="margin:0 0 14px;font:16px/1.5 ${FONT};color:${C.ink};">${html}</p>`;
+const paragraph = (html: string, size = 16, color = C.text) =>
+  `<p style="margin:0 0 12px;font:${size}px/1.5 ${FONT};color:${color};">${html}</p>`;
 
-/** One cream ticket on the dark background, table-based with inline styles: what mail clients render. */
-function layout(title: string, paragraphs: string[], button?: { label: string; url: string }) {
-  const cta = button
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;"><tr><td style="background:${C.gold};border-radius:8px;">` +
-      `<a href="${escapeHtml(button.url)}" style="display:inline-block;padding:14px 22px;font:italic 900 15px ${FONT};color:${C.ink};text-decoration:none;text-transform:uppercase;">${button.label}</a>` +
-      `</td></tr></table>` +
+/** The app's logo: four coloured bands and the SPINEMA wordmark. */
+const logo =
+  `<table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr>` +
+  `<td style="padding-right:6px;"><table role="presentation" cellpadding="0" cellspacing="0">` +
+  C.stripes
+    .map(
+      (colour) =>
+        `<tr><td style="width:22px;height:4px;background:${colour};font-size:0;line-height:0;">&nbsp;</td></tr>`,
+    )
+    .join('') +
+  `</table></td>` +
+  `<td style="font:italic 900 22px/1 ${FONT};color:${C.mustard};letter-spacing:1px;">SPINEMA</td>` +
+  `</tr></table>`;
+
+/** The app's mustard key: a block with its darker edge underneath. */
+const key = (label: string, url: string) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 14px;"><tr>` +
+  `<td align="center" style="background:${C.mustard};border-radius:6px;border-bottom:4px solid ${C.mustardEdge};">` +
+  `<a href="${escapeHtml(url)}" style="display:block;padding:14px 16px;font:bold 17px ${FONT};color:${C.ink};text-decoration:none;">${label}</a>` +
+  `</td></tr></table>`;
+
+interface Memo {
+  /** Short line shown by mail apps next to the subject. */
+  preview: string;
+  greeting: string;
+  /** Already escaped. */
+  paragraphs: string[];
+  button?: { label: string; url: string };
+  /** Small print under the button (already escaped). */
+  note?: string;
+  /** Why this address gets the e-mail, under the memo. */
+  reason: string;
+}
+
+/**
+ * A memo pinned on the striped wall, like the app's screens. Table-based with inline styles: what
+ * mail clients render.
+ */
+function layout(title: string, memo: Memo) {
+  const button = memo.button
+    ? key(memo.button.label, memo.button.url) +
+      (memo.note ? paragraph(memo.note, 14) : '') +
       paragraph(
-        `<span style="font-size:13px;color:${C.muted};">Le bouton ne marche pas ? Copie ce lien :<br />${escapeHtml(button.url)}</span>`,
+        `Le bouton ne marche pas ? Copie ce lien :<br /><span style="word-break:break-all;">${escapeHtml(memo.button.url)}</span>`,
+        13,
+        C.muted,
       )
-    : '';
+    : memo.note
+      ? paragraph(memo.note, 14)
+      : '';
   return `<!doctype html>
 <html lang="fr">
-  <body style="margin:0;padding:0;background:${C.brown};">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.brown};">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light only" />
+    <title>${title}</title>
+  </head>
+  <body style="margin:0;padding:0;background:${C.wall};">
+    <div style="display:none;max-height:0;overflow:hidden;">${memo.preview}</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.wall};background-image:repeating-linear-gradient(90deg,${C.wall} 0 22px,${C.wallStripe} 22px 44px);">
       <tr>
-        <td align="center" style="padding:32px 16px;">
-          <p style="margin:0 0 18px;font:900 24px ${FONT};color:${C.gold};">SPINEMA</p>
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:${C.cream};">
+        <td align="center" style="padding:28px 14px 24px;">
+          ${logo}
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
             <tr>
-              <td style="padding:24px 22px;">
-                <h1 style="margin:0 0 14px;font:900 22px/1.2 ${FONT};color:${C.ink};">${title}</h1>
-                ${paragraphs.map(paragraph).join('\n')}
-                ${cta}
+              <td align="center" style="padding-top:22px;font-size:0;line-height:0;">
+                <div style="width:14px;height:14px;border-radius:7px;background:${C.pin};margin:0 auto -7px;"></div>
+              </td>
+            </tr>
+            <tr>
+              <td style="background:${C.paper};padding:22px 20px 16px;box-shadow:0 6px 12px rgba(0,0,0,0.35);">
+                <h1 style="margin:0 0 12px;font:normal 26px/1.15 ${MARKER};color:${C.ink};">${memo.greeting}</h1>
+                ${memo.paragraphs.map((p) => paragraph(p)).join('\n                ')}
+                ${button}
               </td>
             </tr>
           </table>
+          <p style="margin:18px 0 0;max-width:420px;font:12px/1.5 ${FONT};color:${C.dust};text-align:center;">${memo.reason}<br />Spinema · la soirée film, tirée au sort</p>
         </td>
       </tr>
     </table>
@@ -61,21 +122,23 @@ export const templates: MailTemplates = {
     const text = [
       `Salut ${username},`,
       '',
-      'Pour finir ton inscription sur Spinema, confirme ton adresse e-mail avec ce lien :',
+      'Il reste une étape pour ouvrir ta carte de membre Spinema : confirmer que cette adresse est bien la tienne.',
       url,
       '',
-      'Le lien est valable 24 heures.',
-      "Si ce n'est pas toi, ignore ce message : aucun compte ne sera activé.",
+      'Le lien marche pendant 24 heures.',
+      "Si ce n'est pas toi, ignore ce message : aucun compte ne sera ouvert.",
     ].join('\n');
-    const html = layout(
-      subject,
-      [
-        `Salut ${escapeHtml(username)},`,
-        'Pour finir ton inscription sur Spinema, confirme ton adresse e-mail.',
-        "Le lien est valable 24 heures. Si ce n'est pas toi, ignore ce message : aucun compte ne sera activé.",
+    const html = layout(subject, {
+      preview: 'Un clic pour ouvrir ta carte de membre.',
+      greeting: `Salut ${escapeHtml(username)} !`,
+      paragraphs: [
+        'Il reste une étape pour ouvrir ta carte de membre : confirmer que cette adresse est bien la tienne.',
       ],
-      { label: 'Confirmer mon e-mail', url },
-    );
+      button: { label: 'Confirmer mon e-mail', url },
+      note: 'Le lien marche pendant 24 heures. Ce n’est pas toi ? Ignore ce message, aucun compte ne sera ouvert.',
+      reason:
+        'Tu reçois cet e-mail parce qu’un compte Spinema vient d’être créé avec cette adresse.',
+    });
     return { subject, text, html };
   },
 
@@ -87,18 +150,18 @@ export const templates: MailTemplates = {
       'Tu as demandé à changer ton mot de passe Spinema. Choisis-en un nouveau avec ce lien :',
       url,
       '',
-      'Le lien est valable 1 heure et ne sert qu’une fois.',
+      'Le lien marche pendant 1 heure, une seule fois.',
       "Si ce n'est pas toi, ignore ce message : ton mot de passe ne change pas.",
     ].join('\n');
-    const html = layout(
-      subject,
-      [
-        `Salut ${escapeHtml(username)},`,
-        'Tu as demandé à changer ton mot de passe Spinema.',
-        "Le lien est valable 1 heure et ne sert qu’une fois. Si ce n'est pas toi, ignore ce message : ton mot de passe ne change pas.",
-      ],
-      { label: 'Nouveau mot de passe', url },
-    );
+    const html = layout(subject, {
+      preview: 'Le lien marche pendant 1 heure.',
+      greeting: `Salut ${escapeHtml(username)} !`,
+      paragraphs: ['Tu as demandé à changer ton mot de passe. Choisis-en un nouveau ici :'],
+      button: { label: 'Nouveau mot de passe', url },
+      note: 'Le lien marche pendant 1 heure, une seule fois. Ce n’est pas toi ? Ignore ce message, ton mot de passe ne change pas.',
+      reason:
+        'Tu reçois cet e-mail parce qu’un nouveau mot de passe a été demandé pour ton compte Spinema.',
+    });
     return { subject, text, html };
   },
 
@@ -107,10 +170,16 @@ export const templates: MailTemplates = {
     const lines = [
       'Ton compte Spinema et tout ce qu’il contenait sont supprimés.',
       'Les dernières copies disparaissent de nos sauvegardes sous 14 jours.',
-      'Merci d’être passé·e par la vidéothèque.',
     ];
-    const text = [`Salut ${username},`, '', ...lines].join('\n');
-    const html = layout(subject, [`Salut ${escapeHtml(username)},`, ...lines]);
+    const thanks = 'Merci d’être passé·e par la vidéothèque.';
+    const text = [`Salut ${username},`, '', ...lines, thanks].join('\n');
+    const html = layout(subject, {
+      preview: 'Ton compte et tout ce qu’il contenait sont supprimés.',
+      greeting: `Au revoir ${escapeHtml(username)}`,
+      paragraphs: lines,
+      note: thanks,
+      reason: 'Tu reçois cet e-mail parce que ton compte Spinema vient d’être supprimé.',
+    });
     return { subject, text, html };
   },
 };

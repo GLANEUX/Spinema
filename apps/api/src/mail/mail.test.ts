@@ -42,6 +42,18 @@ describe('templates', () => {
     expect(mail.html).not.toContain('<a ');
   });
 
+  it('every html e-mail says why it was received, with a preview line', () => {
+    for (const mail of [
+      templates.verificationEmail({ username: 'Lou', url }),
+      templates.resetPasswordEmail({ username: 'Lou', url }),
+      templates.accountDeletedEmail({ username: 'Lou' }),
+    ]) {
+      expect(mail.html).toContain('Tu reçois cet e-mail parce qu');
+      expect(mail.html).toContain('display:none');
+      expect(mail.html).toContain(`<title>${mail.subject}</title>`);
+    }
+  });
+
   it('escapes the username in the html', () => {
     const evil = '<script>alert("x")</script>';
     for (const mail of [
