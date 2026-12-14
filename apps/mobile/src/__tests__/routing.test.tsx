@@ -1,5 +1,6 @@
+import { useSyncExternalStore } from 'react';
 import { Text } from 'react-native';
-import { screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { authClient } from '../lib/auth';
 import RootLayout from '../app/_layout';
@@ -41,5 +42,29 @@ describe('navigation guard', () => {
     await renderRouter(routes, { initialUrl: url });
     expect(screen.getByText(`écran ${expected}`)).toBeTruthy();
     expect(screen.queryByText(/unmatched/i)).toBeNull();
+  });
+});
+
+describe('back from another app', () => {
+  it('stays on the sign-up screen while the session is checked again', async () => {
+    // A session store that changes like Better Auth's: coming back to the front, signed out,
+    // it asks the API again and sets isPending meanwhile.
+    let state = { data: null, isPending: false };
+    const listeners = new Set<() => void>();
+    const set = (next: typeof state) => {
+      state = next;
+      listeners.forEach((l) => l());
+    };
+    useSession.mockImplementation(() =>
+      useSyncExternalStore(
+        (l) => (listeners.add(l), () => listeners.delete(l)),
+        () => state,
+      ),
+    );
+    await renderRouter(routes, { initialUrl: '/inscription' });
+    expect(screen.getByText('écran inscription')).toBeTruthy();
+    await act(() => set({ data: null, isPending: true }));
+    await act(() => set({ data: null, isPending: false }));
+    expect(screen.getByText('écran inscription')).toBeTruthy();
   });
 });
