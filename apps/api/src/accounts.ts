@@ -13,7 +13,7 @@ export interface AccountsDeps {
 
 type SessionUser = { id: string };
 
-const fail = (reply: FastifyReply, status: number, code: string, message: string) =>
+export const fail = (reply: FastifyReply, status: number, code: string, message: string) =>
   reply.status(status).send({ code, message });
 
 /** Headers of a Fastify request as Fetch headers, with the visitor's address for Better Auth. */
@@ -22,6 +22,16 @@ export function authHeaders(request: FastifyRequest): Headers {
   headers.delete(CLIENT_IP_HEADER);
   headers.set(CLIENT_IP_HEADER, request.ip);
   return headers;
+}
+
+/** The signed-in user, or undefined once a 401 is sent. */
+export async function sessionUser(auth: Auth, request: FastifyRequest, reply: FastifyReply) {
+  const session = await auth.api.getSession({ headers: authHeaders(request) });
+  if (!session) {
+    await fail(reply, 401, 'UNAUTHORIZED', 'Connecte-toi pour continuer.');
+    return undefined;
+  }
+  return session.user as SessionUser;
 }
 
 /** Better Auth under /api/auth/*, plus the Spinema account routes (docs/comptes.md). */
@@ -53,15 +63,8 @@ export async function registerAccounts(app: FastifyInstance, { auth, db }: Accou
     });
   });
 
-  /** The signed-in user, or a 401 already sent. */
-  async function signedIn(request: FastifyRequest, reply: FastifyReply) {
-    const session = await auth.api.getSession({ headers: authHeaders(request) });
-    if (!session) {
-      await fail(reply, 401, 'UNAUTHORIZED', 'Connecte-toi pour continuer.');
-      return undefined;
-    }
-    return session.user as SessionUser;
-  }
+  const signedIn = (request: FastifyRequest, reply: FastifyReply) =>
+    sessionUser(auth, request, reply);
 
   async function findByUsername(username: string) {
     const [found] = await db

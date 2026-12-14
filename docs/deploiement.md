@@ -33,6 +33,7 @@ L'adresse de l'API de chaque variante vient des variables GitHub `API_URL_PREVIE
 - **Adresses** : `staging.<domaine>` (page web) et `api.staging.<domaine>` (API). Elles ne sont pas écrites ici : demande-les à la mainteneuse.
 - **Code d'accès** : la page web demande un code, que le navigateur retient 30 jours. Le service [infra/staging/gate](../infra/staging/gate) le vérifie, et 5 essais ratés bloquent l'adresse IP pendant 15 minutes. `assetlinks.json` et l'API restent publics. Pour choisir ou changer le code : `./scripts/set-staging-code.sh` (changer le code déconnecte tout le monde).
 - **E-mails** : envoyés par Brevo. `./scripts/set-staging-smtp.sh` range la clé SMTP sur le serveur et active la vérification de l'adresse à l'inscription. Les réponses arrivent sur `contact@`.
+- **Films** : `./scripts/set-staging-tmdb.sh` range le jeton TMDB sur le serveur. Sans lui, la recherche et les fiches de films répondent 503.
 - **La stack**, décrite dans [infra/staging/docker-compose.yml](../infra/staging/docker-compose.yml), n'écoute qu'en local sur le serveur. Le Nginx du serveur fait le HTTPS (Let's Encrypt) et le relais.
 - **Déploiement** : le job « Deploy staging » de la CI envoie les fichiers et lance [infra/staging/deploy.sh](../infra/staging/deploy.sh), avec une clé SSH qui ne peut lancer que ce script.
 - **Le serveur héberge d'autres services en production** : on n'ajoute qu'un fichier de site Nginx, on lance `nginx -t` avant chaque rechargement, et on ne redémarre aucun autre service.

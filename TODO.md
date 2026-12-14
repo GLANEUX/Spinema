@@ -49,14 +49,15 @@
 
 - Node 26 (LTS depuis octobre 2026) : passer `.nvmrc`, la CI et `apps/api/Dockerfile` ensemble (Dependabot ignore les versions majeures de Node).
 - TypeScript 6.0 au lieu de 7 : `typescript-eslint` ne supporte pas encore TS 7.
-- Les icônes et l'écran de démarrage de l'app sont ceux du modèle Expo : à refaire d'après la charte (cassette).
 - `pnpm` 12 refuse les paquets publiés depuis moins de 24 h (`minimumReleaseAge`) : un `expo install` juste après une sortie peut bloquer l'installation jusqu'au lendemain.
 
 ## Étapes suivantes (voir PLAN.md §9)
 
-2. Sécurité (en-têtes web, durcissement de l'API et de Socket.IO, serveur, RGPD et Google Play)
-3. Comptes (Better Auth à jour, âge minimum 15 ans, règles de mots de passe, SMTP Brevo, espace perso)
-4. Films + À voir (proxy TMDB, recherche, fiche)
+4. Films + À voir
+   - [x] API : proxy TMDB avec cache d'une semaine, recherche, fiche, mon « À voir », filtrage par l'âge
+   - [ ] Jeton TMDB sur le staging : `./scripts/set-staging-tmdb.sh`
+   - [ ] App : onglets (Machine, Étagère, Trouver, Moi), recherche, fiche film avec bande-annonce, étagère « À voir »
+   - [ ] Mention TMDB dans l'app (« This product uses the TMDB API but is not endorsed or certified by TMDB » + logo), exigée par leurs conditions
 5. Collections, vu / pas vu, catégories auto
 6. Machine en perso
 7. Salons

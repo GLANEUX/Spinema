@@ -3,6 +3,7 @@ import { createAuth } from './auth';
 import { loadEnv } from './env';
 import { createMailer, templates } from './mail';
 import { buildServer } from './server';
+import { createTmdb } from './tmdb';
 
 const env = loadEnv();
 const database = createDb(env.DATABASE_URL);
@@ -20,6 +21,7 @@ const { app } = await buildServer({
   env,
   pingDb: database.ping,
   accounts: { auth, db: database.db },
+  tmdb: createTmdb({ token: env.TMDB_TOKEN }),
 });
 app.addHook('onClose', () => database.close());
 
