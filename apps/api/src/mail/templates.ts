@@ -3,7 +3,6 @@ import type { MailTemplates } from '../mail-contract';
 // Colours of the charte (design/charte-graphique.html), the same as the app (packages/shared theme).
 const C = {
   wall: '#2B211A',
-  wallStripe: '#30251D',
   paper: '#F7F2E6',
   ink: '#1D1B2E',
   text: '#4A443C',
@@ -14,9 +13,8 @@ const C = {
   pin: '#6FA3A0',
   stripes: ['#A8453A', '#F08A3C', '#D9A441', '#6FA3A0'],
 };
-// Fonts every mail client has; the marker font shows where the client allows it (Apple Mail).
-const FONT = "'Helvetica Neue', Arial, sans-serif";
-const MARKER = "'Permanent Marker', 'Marker Felt', 'Comic Sans MS', cursive";
+// Fonts every mail client has. No web or handwritten font: Gmail falls back to a script font.
+const FONT = "'Helvetica Neue', Roboto, Arial, sans-serif";
 
 const ENTITIES: Record<string, string> = {
   '&': '&amp;',
@@ -73,7 +71,7 @@ function layout(title: string, memo: Memo) {
     ? key(memo.button.label, memo.button.url) +
       (memo.note ? paragraph(memo.note, 14) : '') +
       paragraph(
-        `Le bouton ne marche pas ? Copie ce lien :<br /><span style="word-break:break-all;">${escapeHtml(memo.button.url)}</span>`,
+        `Le bouton ne marche pas ? Copie ce lien :<br /><a href="${escapeHtml(memo.button.url)}" style="color:${C.muted};font-size:11px;line-height:1.4;word-break:break-all;">${escapeHtml(memo.button.url)}</a>`,
         13,
         C.muted,
       )
@@ -90,19 +88,17 @@ function layout(title: string, memo: Memo) {
   </head>
   <body style="margin:0;padding:0;background:${C.wall};">
     <div style="display:none;max-height:0;overflow:hidden;">${memo.preview}</div>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.wall};background-image:repeating-linear-gradient(90deg,${C.wall} 0 22px,${C.wallStripe} 22px 44px);">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.wall}" style="background:${C.wall};">
       <tr>
         <td align="center" style="padding:28px 14px 24px;">
           ${logo}
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin-top:22px;">
             <tr>
-              <td align="center" style="padding-top:22px;font-size:0;line-height:0;">
-                <div style="width:14px;height:14px;border-radius:7px;background:${C.pin};margin:0 auto -7px;"></div>
-              </td>
-            </tr>
-            <tr>
-              <td style="background:${C.paper};padding:22px 20px 16px;box-shadow:0 6px 12px rgba(0,0,0,0.35);">
-                <h1 style="margin:0 0 12px;font:normal 26px/1.15 ${MARKER};color:${C.ink};">${memo.greeting}</h1>
+              <td bgcolor="${C.paper}" style="background:${C.paper};padding:10px 20px 16px;box-shadow:0 6px 12px rgba(0,0,0,0.35);">
+                <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 14px;"><tr>
+                  <td style="width:14px;height:14px;border-radius:7px;background:${C.pin};border-bottom:2px solid #4E7C79;font-size:0;line-height:0;">&nbsp;</td>
+                </tr></table>
+                <h1 style="margin:0 0 12px;font:italic 900 26px/1.15 ${FONT};color:${C.ink};">${memo.greeting}</h1>
                 ${memo.paragraphs.map((p) => paragraph(p)).join('\n                ')}
                 ${button}
               </td>
