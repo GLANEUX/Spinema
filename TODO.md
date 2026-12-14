@@ -63,6 +63,8 @@
    - [x] API : films vus (par personne), collections de mon espace perso (50 au plus, noms uniques), catégories auto des films à voir (fonctions pures dans `packages/shared`)
    - [x] App : planche « Déjà vus », tampon « Je l'ai vu » sur la fiche, cartons des collections et « Ranger par » (genres, types, durées, époques, langues, réalisateurs, notes, classifications)
 6. Machine en perso
+   - [x] API : films de la machine (« À voir » + cartons, avec durée, genres, vus) et « À l'affiche » (un film par espace, quitte l'affiche une fois vu)
+   - [ ] App : télé, magnéto et rouleau animé, télécommande (source, classification, durée max, genres, déjà vus), résultat, « À l'affiche », son et vibrations
 7. Salons
 8. Machine en salon (séances, vetos, temps réel)
 9. Découverte

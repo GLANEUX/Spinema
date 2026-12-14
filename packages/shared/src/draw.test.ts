@@ -73,6 +73,10 @@ describe('filterPool', () => {
       ids(filterPool(films, adults, { ...all, maxRuntime: 120, genres: [16], excluded: [1] })),
     ).toEqual([2, 3, 7]);
   });
+  it('lets a film of unknown runtime through the runtime limit', () => {
+    const unknown = [film(8, { runtime: null }), film(9, { runtime: 200 })];
+    expect(ids(filterPool(unknown, adults, { ...all, maxRuntime: 90 }))).toEqual([8]);
+  });
   it('keeps films seen by members whose seen films are included', () => {
     expect(ids(filterPool(films, adults, { ...all, includeSeenBy: ['sam'] }))).toContain(6);
   });
