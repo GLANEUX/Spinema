@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
-import { createMailer, templates } from './index';
+import { createMailer, createTemplates } from './index';
 import { escapeHtml } from './templates';
 
 const url = 'https://api.example.test/api/auth/verify-email?token=abc&callbackURL=spinema://x';
@@ -14,7 +14,21 @@ const baseEnv = {
   MAIL_REPLY_TO: undefined,
 };
 
+const templates = createTemplates('https://api.example.test');
+
 describe('templates', () => {
+  it('puts the striped wall image, served by the API, behind every e-mail', () => {
+    const wall = 'https://api.example.test/mail/mur.png';
+    for (const mail of [
+      templates.verificationEmail({ username: 'Lou', url }),
+      templates.resetPasswordEmail({ username: 'Lou', url }),
+      templates.accountDeletedEmail({ username: 'Lou' }),
+    ]) {
+      expect(mail.html).toContain(`background="${wall}"`);
+      expect(mail.html).toContain(`url('${wall}')`);
+    }
+  });
+
   it('verification: French, link in text and html, 24 h validity', () => {
     const mail = templates.verificationEmail({ username: 'Lou', url });
     expect(mail.subject).toBe('Confirme ton adresse e-mail');

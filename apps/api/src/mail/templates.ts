@@ -3,6 +3,7 @@ import type { MailTemplates } from '../mail-contract';
 // Colours of the charte (design/charte-graphique.html), the same as the app (packages/shared theme).
 const C = {
   wall: '#2B211A',
+  wallStripe: '#30251D',
   paper: '#F7F2E6',
   ink: '#1D1B2E',
   text: '#4A443C',
@@ -15,6 +16,16 @@ const C = {
 };
 // Fonts every mail client has. No web or handwritten font: Gmail falls back to a script font.
 const FONT = "'Helvetica Neue', Roboto, Arial, sans-serif";
+
+/**
+ * The striped wall, 44×4 px: 22 px of wall then 22 px of a lighter stripe. Gmail drops CSS
+ * gradients but shows a background image, so the API serves this one at WALL_PATH.
+ */
+export const WALL_PATH = '/mail/mur.png';
+export const WALL_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAACwAAAAECAIAAAB6GUoNAAAAGUlEQVR42mPQVpSiEBmoylKIGEYdMZgcAQCxSEpBDYshCQAAAABJRU5ErkJggg==',
+  'base64',
+);
 
 const ENTITIES: Record<string, string> = {
   '&': '&amp;',
@@ -66,7 +77,7 @@ interface Memo {
  * A memo pinned on the striped wall, like the app's screens. Table-based with inline styles: what
  * mail clients render.
  */
-function layout(title: string, memo: Memo) {
+function memoLayout(wallUrl: string, title: string, memo: Memo) {
   const button = memo.button
     ? key(memo.button.label, memo.button.url) +
       (memo.note ? paragraph(memo.note, 14) : '') +
@@ -88,7 +99,7 @@ function layout(title: string, memo: Memo) {
   </head>
   <body style="margin:0;padding:0;background:${C.wall};">
     <div style="display:none;max-height:0;overflow:hidden;">${memo.preview}</div>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.wall}" style="background:${C.wall};">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.wall}" background="${wallUrl}" style="background:${C.wall} url('${wallUrl}') repeat;">
       <tr>
         <td align="center" style="padding:28px 14px 24px;">
           ${logo}
@@ -112,70 +123,75 @@ function layout(title: string, memo: Memo) {
 </html>`;
 }
 
-export const templates: MailTemplates = {
-  verificationEmail({ username, url }) {
-    const subject = 'Confirme ton adresse e-mail';
-    const text = [
-      `Salut ${username},`,
-      '',
-      'Il reste une étape pour ouvrir ta carte de membre Spinema : confirmer que cette adresse est bien la tienne.',
-      url,
-      '',
-      'Le lien marche pendant 24 heures.',
-      "Si ce n'est pas toi, ignore ce message : aucun compte ne sera ouvert.",
-    ].join('\n');
-    const html = layout(subject, {
-      preview: 'Un clic pour ouvrir ta carte de membre.',
-      greeting: `Salut ${escapeHtml(username)} !`,
-      paragraphs: [
-        'Il reste une étape pour ouvrir ta carte de membre : confirmer que cette adresse est bien la tienne.',
-      ],
-      button: { label: 'Confirmer mon e-mail', url },
-      note: 'Le lien marche pendant 24 heures. Ce n’est pas toi ? Ignore ce message, aucun compte ne sera ouvert.',
-      reason:
-        'Tu reçois cet e-mail parce qu’un compte Spinema vient d’être créé avec cette adresse.',
-    });
-    return { subject, text, html };
-  },
+/** The e-mails, with the wall image served by the API at publicUrl. */
+export function createTemplates(publicUrl: string): MailTemplates {
+  const wallUrl = escapeHtml(new URL(WALL_PATH, publicUrl).href);
+  const layout = (title: string, memo: Memo) => memoLayout(wallUrl, title, memo);
+  return {
+    verificationEmail({ username, url }) {
+      const subject = 'Confirme ton adresse e-mail';
+      const text = [
+        `Salut ${username},`,
+        '',
+        'Il reste une étape pour ouvrir ta carte de membre Spinema : confirmer que cette adresse est bien la tienne.',
+        url,
+        '',
+        'Le lien marche pendant 24 heures.',
+        "Si ce n'est pas toi, ignore ce message : aucun compte ne sera ouvert.",
+      ].join('\n');
+      const html = layout(subject, {
+        preview: 'Un clic pour ouvrir ta carte de membre.',
+        greeting: `Salut ${escapeHtml(username)} !`,
+        paragraphs: [
+          'Il reste une étape pour ouvrir ta carte de membre : confirmer que cette adresse est bien la tienne.',
+        ],
+        button: { label: 'Confirmer mon e-mail', url },
+        note: 'Le lien marche pendant 24 heures. Ce n’est pas toi ? Ignore ce message, aucun compte ne sera ouvert.',
+        reason:
+          'Tu reçois cet e-mail parce qu’un compte Spinema vient d’être créé avec cette adresse.',
+      });
+      return { subject, text, html };
+    },
 
-  resetPasswordEmail({ username, url }) {
-    const subject = 'Choisis un nouveau mot de passe';
-    const text = [
-      `Salut ${username},`,
-      '',
-      'Tu as demandé à changer ton mot de passe Spinema. Choisis-en un nouveau avec ce lien :',
-      url,
-      '',
-      'Le lien marche pendant 1 heure, une seule fois.',
-      "Si ce n'est pas toi, ignore ce message : ton mot de passe ne change pas.",
-    ].join('\n');
-    const html = layout(subject, {
-      preview: 'Le lien marche pendant 1 heure.',
-      greeting: `Salut ${escapeHtml(username)} !`,
-      paragraphs: ['Tu as demandé à changer ton mot de passe. Choisis-en un nouveau ici :'],
-      button: { label: 'Nouveau mot de passe', url },
-      note: 'Le lien marche pendant 1 heure, une seule fois. Ce n’est pas toi ? Ignore ce message, ton mot de passe ne change pas.',
-      reason:
-        'Tu reçois cet e-mail parce qu’un nouveau mot de passe a été demandé pour ton compte Spinema.',
-    });
-    return { subject, text, html };
-  },
+    resetPasswordEmail({ username, url }) {
+      const subject = 'Choisis un nouveau mot de passe';
+      const text = [
+        `Salut ${username},`,
+        '',
+        'Tu as demandé à changer ton mot de passe Spinema. Choisis-en un nouveau avec ce lien :',
+        url,
+        '',
+        'Le lien marche pendant 1 heure, une seule fois.',
+        "Si ce n'est pas toi, ignore ce message : ton mot de passe ne change pas.",
+      ].join('\n');
+      const html = layout(subject, {
+        preview: 'Le lien marche pendant 1 heure.',
+        greeting: `Salut ${escapeHtml(username)} !`,
+        paragraphs: ['Tu as demandé à changer ton mot de passe. Choisis-en un nouveau ici :'],
+        button: { label: 'Nouveau mot de passe', url },
+        note: 'Le lien marche pendant 1 heure, une seule fois. Ce n’est pas toi ? Ignore ce message, ton mot de passe ne change pas.',
+        reason:
+          'Tu reçois cet e-mail parce qu’un nouveau mot de passe a été demandé pour ton compte Spinema.',
+      });
+      return { subject, text, html };
+    },
 
-  accountDeletedEmail({ username }) {
-    const subject = 'Ton compte Spinema est supprimé';
-    const lines = [
-      'Ton compte Spinema et tout ce qu’il contenait sont supprimés.',
-      'Les dernières copies disparaissent de nos sauvegardes sous 14 jours.',
-    ];
-    const thanks = 'Merci d’être passé·e par la vidéothèque.';
-    const text = [`Salut ${username},`, '', ...lines, thanks].join('\n');
-    const html = layout(subject, {
-      preview: 'Ton compte et tout ce qu’il contenait sont supprimés.',
-      greeting: `Au revoir ${escapeHtml(username)}`,
-      paragraphs: lines,
-      note: thanks,
-      reason: 'Tu reçois cet e-mail parce que ton compte Spinema vient d’être supprimé.',
-    });
-    return { subject, text, html };
-  },
-};
+    accountDeletedEmail({ username }) {
+      const subject = 'Ton compte Spinema est supprimé';
+      const lines = [
+        'Ton compte Spinema et tout ce qu’il contenait sont supprimés.',
+        'Les dernières copies disparaissent de nos sauvegardes sous 14 jours.',
+      ];
+      const thanks = 'Merci d’être passé·e par la vidéothèque.';
+      const text = [`Salut ${username},`, '', ...lines, thanks].join('\n');
+      const html = layout(subject, {
+        preview: 'Ton compte et tout ce qu’il contenait sont supprimés.',
+        greeting: `Au revoir ${escapeHtml(username)}`,
+        paragraphs: lines,
+        note: thanks,
+        reason: 'Tu reçois cet e-mail parce que ton compte Spinema vient d’être supprimé.',
+      });
+      return { subject, text, html };
+    },
+  };
+}
