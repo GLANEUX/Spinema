@@ -1,4 +1,11 @@
-import type { Film, FilmSearch, FilmSummary } from '@spinema/shared';
+import type {
+  Category,
+  CollectionSummary,
+  Film,
+  FilmSearch,
+  FilmSummary,
+  ShelfFilm,
+} from '@spinema/shared';
 import { API_URL } from './api';
 import { authClient } from './auth';
 
@@ -19,7 +26,7 @@ const UNKNOWN = 'Une erreur est survenue. Réessaie dans un instant.';
 /** Calls the Spinema API with the session cookie (expo-secure-store), never TMDB directly. */
 async function request<T>(
   path: string,
-  { method = 'GET', signal }: { method?: string; signal?: AbortSignal } = {},
+  { method = 'GET', signal, body }: { method?: string; signal?: AbortSignal; body?: object } = {},
 ): Promise<T> {
   const cookie = await authClient.getCookie();
   let res: Response;
@@ -28,19 +35,27 @@ async function request<T>(
       method,
       signal,
       credentials: 'omit',
-      headers: { cookie, accept: 'application/json' },
+      headers: {
+        cookie,
+        accept: 'application/json',
+        ...(body ? { 'content-type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
     });
   } catch (error) {
     if (signal?.aborted) throw error;
     throw new FilmsError(OFFLINE, 0);
   }
   if (res.status === 204) return undefined as T;
-  const body = (await res.json().catch(() => null)) as { message?: string; code?: string } | null;
-  if (!res.ok) throw new FilmsError(body?.message ?? UNKNOWN, res.status, body?.code);
-  return body as T;
+  const answer = (await res.json().catch(() => null)) as {
+    message?: string;
+    code?: string;
+  } | null;
+  if (!res.ok) throw new FilmsError(answer?.message ?? UNKNOWN, res.status, answer?.code);
+  return answer as T;
 }
 
-export type ListedFilm = FilmSummary & { addedAt: string };
+export type ListedFilm = ShelfFilm & { addedAt: string };
 
 export const searchFilms = (query: string, page: number, signal?: AbortSignal) =>
   request<FilmSearch>(`/films/search?q=${encodeURIComponent(query)}&page=${page}`, { signal });
@@ -56,6 +71,61 @@ export const addToMyList = (tmdbId: number) =>
 
 export const removeFromMyList = (tmdbId: number) =>
   request<void>(`/me/a-voir/${tmdbId}`, { method: 'DELETE' });
+
+// --- Seen films ---
+
+export const markSeen = (tmdbId: number) =>
+  request<{ film: ShelfFilm }>(`/me/vus/${tmdbId}`, { method: 'PUT' });
+
+export const getSeen = async (signal?: AbortSignal) =>
+  (await request<{ films: (ShelfFilm & { seenAt: string })[] }>('/me/vus', { signal })).films;
+
+export const unmarkSeen = (tmdbId: number) =>
+  request<void>(`/me/vus/${tmdbId}`, { method: 'DELETE' });
+
+// --- Collections (« cartons ») ---
+
+/** Same limit as the API (apps/api/src/shelf.ts). */
+export const COLLECTION_NAME_MAX = 40;
+
+export const getCollections = async (signal?: AbortSignal) =>
+  (await request<{ collections: CollectionSummary[] }>('/me/collections', { signal })).collections;
+
+export const createCollection = async (name: string) =>
+  (
+    await request<{ collection: CollectionSummary }>('/me/collections', {
+      method: 'POST',
+      body: { name },
+    })
+  ).collection;
+
+export const renameCollection = async (id: string, name: string) =>
+  (
+    await request<{ collection: { id: string; name: string } }>(`/me/collections/${id}`, {
+      method: 'PATCH',
+      body: { name },
+    })
+  ).collection;
+
+export const deleteCollection = (id: string) =>
+  request<void>(`/me/collections/${id}`, { method: 'DELETE' });
+
+export const getCollection = (id: string, signal?: AbortSignal) =>
+  request<{ collection: { id: string; name: string }; films: ShelfFilm[] }>(
+    `/me/collections/${id}`,
+    { signal },
+  );
+
+export const addToCollection = (id: string, tmdbId: number) =>
+  request<{ film: FilmSummary }>(`/me/collections/${id}/films/${tmdbId}`, { method: 'PUT' });
+
+export const removeFromCollection = (id: string, tmdbId: number) =>
+  request<void>(`/me/collections/${id}/films/${tmdbId}`, { method: 'DELETE' });
+
+// --- Automatic categories of the films still to see ---
+
+export const getCategories = async (signal?: AbortSignal) =>
+  (await request<{ categories: Category[] }>('/me/categories', { signal })).categories;
 
 /** Message of any error, for a Note. */
 export const messageOf = (error: unknown) =>

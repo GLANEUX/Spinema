@@ -2,8 +2,18 @@ import { authClient } from '../auth';
 import {
   FilmsError,
   OFFLINE,
+  addToCollection,
   addToMyList,
+  createCollection,
+  deleteCollection,
+  getCategories,
+  getCollection,
+  getCollections,
   getFilm,
+  markSeen,
+  removeFromCollection,
+  renameCollection,
+  unmarkSeen,
   getMyList,
   messageOf,
   removeFromMyList,
@@ -45,6 +55,44 @@ describe('films client', () => {
     fetchMock.mockResolvedValueOnce(answer(204));
     expect(await removeFromMyList(3)).toBeUndefined();
     expect(fetchMock.mock.calls[3]![0]).toBe('https://api.test/me/a-voir/3');
+  });
+
+  it('marks films seen and handles collections and categories', async () => {
+    const url = (i: number) => fetchMock.mock.calls[i]![0];
+    const init = (i: number) => fetchMock.mock.calls[i]![1] as RequestInit;
+    fetchMock.mockResolvedValueOnce(answer(200, { film: { tmdbId: 1, seen: true } }));
+    await markSeen(1);
+    expect([url(0), init(0).method]).toEqual(['https://api.test/me/vus/1', 'PUT']);
+    fetchMock.mockResolvedValueOnce(answer(204));
+    await unmarkSeen(1);
+    expect(init(1).method).toBe('DELETE');
+
+    fetchMock.mockResolvedValueOnce(answer(200, { collections: [{ id: 'c', name: 'DVD' }] }));
+    expect(await getCollections()).toEqual([{ id: 'c', name: 'DVD' }]);
+    fetchMock.mockResolvedValueOnce(answer(201, { collection: { id: 'c', name: 'DVD' } }));
+    expect(await createCollection('DVD')).toEqual({ id: 'c', name: 'DVD' });
+    expect(init(3)).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ name: 'DVD' }),
+      headers: expect.objectContaining({ 'content-type': 'application/json' }),
+    });
+    fetchMock.mockResolvedValueOnce(answer(200, { collection: { id: 'c', name: 'Blu-ray' } }));
+    expect(await renameCollection('c', 'Blu-ray')).toEqual({ id: 'c', name: 'Blu-ray' });
+    expect([url(4), init(4).method]).toEqual(['https://api.test/me/collections/c', 'PATCH']);
+    fetchMock.mockResolvedValueOnce(answer(204));
+    await deleteCollection('c');
+    expect(init(5).method).toBe('DELETE');
+    fetchMock.mockResolvedValueOnce(answer(200, { collection: { id: 'c' }, films: [] }));
+    expect(await getCollection('c')).toEqual({ collection: { id: 'c' }, films: [] });
+    fetchMock.mockResolvedValueOnce(answer(200, { film: { tmdbId: 2 } }));
+    await addToCollection('c', 2);
+    expect([url(7), init(7).method]).toEqual(['https://api.test/me/collections/c/films/2', 'PUT']);
+    fetchMock.mockResolvedValueOnce(answer(204));
+    await removeFromCollection('c', 2);
+    expect(init(8).method).toBe('DELETE');
+    fetchMock.mockResolvedValueOnce(answer(200, { categories: [{ key: 'genre:27' }] }));
+    expect(await getCategories()).toEqual([{ key: 'genre:27' }]);
+    expect(init(9).body).toBeUndefined();
   });
 
   it('turns failures into French messages', async () => {
