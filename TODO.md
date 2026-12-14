@@ -56,8 +56,9 @@
 4. Films + À voir
    - [x] API : proxy TMDB avec cache d'une semaine, recherche, fiche, mon « À voir », filtrage par l'âge
    - [ ] Jeton TMDB sur le staging : `./scripts/set-staging-tmdb.sh`
-   - [ ] App : onglets (Machine, Étagère, Trouver, Moi), recherche, fiche film avec bande-annonce, étagère « À voir »
-   - [ ] Mention TMDB dans l'app (« This product uses the TMDB API but is not endorsed or certified by TMDB » + logo), exigée par leurs conditions
+   - [x] App : onglets (Machine, Étagère, Trouver, Moi), recherche, fiche film avec bande-annonce (ouverte dans YouTube), étagère « À voir »
+   - [x] Mention TMDB dans « Moi » (texte exigé par leurs conditions)
+   - [ ] Logo TMDB à côté de la mention (fichier officiel à ajouter dans `apps/mobile/assets`)
 5. Collections, vu / pas vu, catégories auto
 6. Machine en perso
 7. Salons

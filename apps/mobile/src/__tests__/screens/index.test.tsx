@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
-import Home from '../../app/index';
+import Home from '../../app/(tabs)/index';
 
 const health = (status: 'ok' | 'degraded') => ({
   status,
@@ -16,7 +16,7 @@ describe('Home', () => {
       .mockResolvedValue({ json: async () => health('ok') } as Response);
     await render(<Home />);
     expect(await screen.findByText('▶ PLAY')).toBeTruthy();
-    expect(screen.getByText('Le magnéto est branché.')).toBeTruthy();
+    expect(screen.getByText('La machine arrive bientôt.')).toBeTruthy();
   });
 
   it('ejects when the API is unreachable', async () => {
