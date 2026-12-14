@@ -60,6 +60,8 @@ const film = (extra: Partial<Film> = {}): Film => ({
   cast: [{ id: 9, name: 'Dakota Fanning', character: 'Coraline' }],
   trailerYoutubeKey: 'abc',
   inMyList: false,
+  seen: false,
+  collectionIds: [],
   ...extra,
 });
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));

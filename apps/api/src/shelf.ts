@@ -1,0 +1,302 @@
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import { z } from 'zod';
+import { and, desc, eq, inArray, schema, sql } from '@spinema/db';
+import {
+  autoCategories,
+  type Category,
+  type CollectionSummary,
+  type ShelfFilm,
+} from '@spinema/shared';
+import { fail } from './accounts';
+import { idParams, summary, type FilmContext, type MovieRow } from './films';
+
+/** Collections one person may have in a space. */
+export const MAX_COLLECTIONS = 50;
+export const COLLECTION_NAME_MAX = 40;
+
+const collectionParams = z.object({ id: z.string().uuid() });
+const collectionFilmParams = collectionParams.extend(idParams.shape);
+const collectionBody = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(COLLECTION_NAME_MAX)
+    .transform((s) => s.replace(/\s+/g, ' ')),
+});
+
+const shelfFilm = (row: MovieRow, seen: boolean): ShelfFilm => ({ ...summary(row), seen });
+
+/**
+ * Seen films, collections and automatic categories of my personal space (PLAN.md step 5).
+ * Every collection is looked up inside the signed-in person's own space: another space's id is a
+ * 404, never a 403, so ids cannot be probed.
+ */
+export async function registerShelf(app: FastifyInstance, context: FilmContext) {
+  const { db, now, member, badRequest, notFound, visibleFilm } = context;
+
+  const collectionNotFound = (reply: FastifyReply) =>
+    fail(reply, 404, 'COLLECTION_NOT_FOUND', 'Cette collection est introuvable.');
+  const badName = (reply: FastifyReply) =>
+    badRequest(reply, `Donne un nom à la collection (${COLLECTION_NAME_MAX} caractères au plus).`);
+  const nameTaken = (reply: FastifyReply) =>
+    fail(reply, 409, 'COLLECTION_EXISTS', 'Tu as déjà une collection à ce nom.');
+
+  /** The collection if it is in this space. */
+  async function ownCollection(spaceId: string, id: string) {
+    const [row] = await db
+      .select()
+      .from(schema.collection)
+      .where(and(eq(schema.collection.id, id), eq(schema.collection.spaceId, spaceId)));
+    return row;
+  }
+
+  /** Ids of the films among `ids` that this person has seen. */
+  async function seenAmong(userId: string, ids: number[]) {
+    if (ids.length === 0) return new Set<number>();
+    const rows = await db
+      .select({ tmdbId: schema.watched.tmdbId })
+      .from(schema.watched)
+      .where(and(eq(schema.watched.userId, userId), inArray(schema.watched.tmdbId, ids)));
+    return new Set(rows.map((r) => r.tmdbId));
+  }
+
+  const isUniqueViolation = (error: unknown) =>
+    typeof error === 'object' &&
+    error !== null &&
+    ((error as { code?: string }).code === '23505' ||
+      (error as { cause?: { code?: string } }).cause?.code === '23505');
+
+  // --- Seen films: one yes per person, the same in every space. ---
+
+  app.get('/me/vus', async (request, reply) => {
+    const user = await member(request, reply);
+    if (!user) return reply;
+    const rows = await db
+      .select({ movie: schema.movie, seenAt: schema.watched.watchedAt })
+      .from(schema.watched)
+      .innerJoin(schema.movie, eq(schema.movie.tmdbId, schema.watched.tmdbId))
+      .where(eq(schema.watched.userId, user.id))
+      .orderBy(desc(schema.watched.watchedAt));
+    return {
+      films: rows.map(({ movie, seenAt }) => ({
+        ...shelfFilm(movie, true),
+        seenAt: seenAt.toISOString(),
+      })),
+    };
+  });
+
+  app.put('/me/vus/:tmdbId', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    if (!params.success) return notFound(reply);
+    const user = await member(request, reply);
+    if (!user) return reply;
+    const row = await visibleFilm(reply, user, params.data.tmdbId);
+    if (!row) return reply;
+    await db
+      .insert(schema.watched)
+      .values({ userId: user.id, tmdbId: row.tmdbId })
+      .onConflictDoNothing();
+    return { film: shelfFilm(row, true) };
+  });
+
+  app.delete('/me/vus/:tmdbId', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    if (!params.success) return notFound(reply);
+    const user = await member(request, reply);
+    if (!user) return reply;
+    await db
+      .delete(schema.watched)
+      .where(
+        and(eq(schema.watched.userId, user.id), eq(schema.watched.tmdbId, params.data.tmdbId)),
+      );
+    return reply.status(204).send();
+  });
+
+  // --- Collections of my personal space. ---
+
+  app.get('/me/collections', async (request, reply) => {
+    const user = await member(request, reply);
+    if (!user) return reply;
+    const collections = await db
+      .select({ id: schema.collection.id, name: schema.collection.name })
+      .from(schema.collection)
+      .where(eq(schema.collection.spaceId, user.spaceId))
+      .orderBy(sql`lower(${schema.collection.name})`);
+    const items = collections.length
+      ? await db
+          .select({
+            collectionId: schema.collectionItem.collectionId,
+            tmdbId: schema.collectionItem.tmdbId,
+          })
+          .from(schema.collectionItem)
+          .where(
+            inArray(
+              schema.collectionItem.collectionId,
+              collections.map((c) => c.id),
+            ),
+          )
+          .orderBy(desc(schema.collectionItem.addedAt))
+      : [];
+    const body: { collections: CollectionSummary[] } = {
+      collections: collections.map((c) => ({
+        ...c,
+        tmdbIds: items.filter((i) => i.collectionId === c.id).map((i) => i.tmdbId),
+      })),
+    };
+    return body;
+  });
+
+  app.post('/me/collections', async (request, reply) => {
+    const body = collectionBody.safeParse(request.body);
+    if (!body.success) return badName(reply);
+    const user = await member(request, reply);
+    if (!user) return reply;
+    const [count] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.collection)
+      .where(eq(schema.collection.spaceId, user.spaceId));
+    if ((count?.n ?? 0) >= MAX_COLLECTIONS)
+      return fail(
+        reply,
+        409,
+        'COLLECTION_LIMIT',
+        `Tu as déjà ${MAX_COLLECTIONS} collections : supprimes-en une avant d’en créer une autre.`,
+      );
+    try {
+      const [created] = await db
+        .insert(schema.collection)
+        .values({ spaceId: user.spaceId, name: body.data.name, createdBy: user.id })
+        .returning({ id: schema.collection.id, name: schema.collection.name });
+      const collection: CollectionSummary = {
+        ...(created as { id: string; name: string }),
+        tmdbIds: [],
+      };
+      return reply.status(201).send({ collection });
+    } catch (error) {
+      if (isUniqueViolation(error)) return nameTaken(reply);
+      throw error;
+    }
+  });
+
+  app.patch('/me/collections/:id', async (request, reply) => {
+    const params = collectionParams.safeParse(request.params);
+    if (!params.success) return collectionNotFound(reply);
+    const body = collectionBody.safeParse(request.body);
+    if (!body.success) return badName(reply);
+    const user = await member(request, reply);
+    if (!user) return reply;
+    try {
+      const [renamed] = await db
+        .update(schema.collection)
+        .set({ name: body.data.name })
+        .where(
+          and(
+            eq(schema.collection.id, params.data.id),
+            eq(schema.collection.spaceId, user.spaceId),
+          ),
+        )
+        .returning({ id: schema.collection.id, name: schema.collection.name });
+      if (!renamed) return collectionNotFound(reply);
+      return { collection: renamed };
+    } catch (error) {
+      if (isUniqueViolation(error)) return nameTaken(reply);
+      throw error;
+    }
+  });
+
+  app.delete('/me/collections/:id', async (request, reply) => {
+    const params = collectionParams.safeParse(request.params);
+    if (!params.success) return collectionNotFound(reply);
+    const user = await member(request, reply);
+    if (!user) return reply;
+    const deleted = await db
+      .delete(schema.collection)
+      .where(
+        and(eq(schema.collection.id, params.data.id), eq(schema.collection.spaceId, user.spaceId)),
+      )
+      .returning({ id: schema.collection.id });
+    if (deleted.length === 0) return collectionNotFound(reply);
+    return reply.status(204).send();
+  });
+
+  app.get('/me/collections/:id', async (request, reply) => {
+    const params = collectionParams.safeParse(request.params);
+    if (!params.success) return collectionNotFound(reply);
+    const user = await member(request, reply);
+    if (!user) return reply;
+    const collection = await ownCollection(user.spaceId, params.data.id);
+    if (!collection) return collectionNotFound(reply);
+    const rows = await db
+      .select({ movie: schema.movie })
+      .from(schema.collectionItem)
+      .innerJoin(schema.movie, eq(schema.movie.tmdbId, schema.collectionItem.tmdbId))
+      .where(eq(schema.collectionItem.collectionId, collection.id))
+      .orderBy(desc(schema.collectionItem.addedAt));
+    const seen = await seenAmong(
+      user.id,
+      rows.map((r) => r.movie.tmdbId),
+    );
+    return {
+      collection: { id: collection.id, name: collection.name },
+      films: rows.map(({ movie }) => shelfFilm(movie, seen.has(movie.tmdbId))),
+    };
+  });
+
+  app.put('/me/collections/:id/films/:tmdbId', async (request, reply) => {
+    const params = collectionFilmParams.safeParse(request.params);
+    if (!params.success) return collectionNotFound(reply);
+    const user = await member(request, reply);
+    if (!user) return reply;
+    const collection = await ownCollection(user.spaceId, params.data.id);
+    if (!collection) return collectionNotFound(reply);
+    const row = await visibleFilm(reply, user, params.data.tmdbId);
+    if (!row) return reply;
+    await db
+      .insert(schema.collectionItem)
+      .values({ collectionId: collection.id, tmdbId: row.tmdbId })
+      .onConflictDoNothing();
+    return { film: summary(row) };
+  });
+
+  app.delete('/me/collections/:id/films/:tmdbId', async (request, reply) => {
+    const params = collectionFilmParams.safeParse(request.params);
+    if (!params.success) return collectionNotFound(reply);
+    const user = await member(request, reply);
+    if (!user) return reply;
+    const collection = await ownCollection(user.spaceId, params.data.id);
+    if (!collection) return collectionNotFound(reply);
+    await db
+      .delete(schema.collectionItem)
+      .where(
+        and(
+          eq(schema.collectionItem.collectionId, collection.id),
+          eq(schema.collectionItem.tmdbId, params.data.tmdbId),
+        ),
+      );
+    return reply.status(204).send();
+  });
+
+  // --- Automatic categories of the films still to see in my « À voir ». ---
+
+  app.get('/me/categories', async (request, reply) => {
+    const user = await member(request, reply);
+    if (!user) return reply;
+    const rows = await db
+      .select({ movie: schema.movie, seenAt: schema.watched.watchedAt })
+      .from(schema.libraryItem)
+      .innerJoin(schema.movie, eq(schema.movie.tmdbId, schema.libraryItem.tmdbId))
+      .leftJoin(
+        schema.watched,
+        and(
+          eq(schema.watched.tmdbId, schema.libraryItem.tmdbId),
+          eq(schema.watched.userId, user.id),
+        ),
+      )
+      .where(eq(schema.libraryItem.spaceId, user.spaceId))
+      .orderBy(desc(schema.libraryItem.createdAt));
+    const toSee = rows.filter((r) => r.seenAt === null).map((r) => r.movie);
+    const body: { categories: Category[] } = { categories: autoCategories(toSee, now()) };
+    return body;
+  });
+}

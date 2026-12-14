@@ -6,7 +6,8 @@ import { Server as SocketServer } from 'socket.io';
 import type { Health } from '@spinema/shared';
 import type { Env } from './env';
 import { registerAccounts, type AccountsDeps } from './accounts';
-import { registerFilms } from './films';
+import { createFilmContext, registerFilms } from './films';
+import { registerShelf } from './shelf';
 import { WALL_PATH, WALL_PNG } from './mail/templates';
 import { LIMITS, createMessageLimiter } from './limits';
 import { createTmdb, type Tmdb } from './tmdb';
@@ -99,7 +100,10 @@ export async function buildServer({ env, pingDb, accounts, tmdb }: ServerDeps) {
 
   if (accounts) {
     await registerAccounts(app, accounts);
-    await registerFilms(app, { ...accounts, tmdb: tmdb ?? createTmdb({}) });
+    const filmTmdb = tmdb ?? createTmdb({});
+    const filmContext = createFilmContext({ ...accounts, tmdb: filmTmdb });
+    await registerFilms(app, filmContext, filmTmdb);
+    await registerShelf(app, filmContext);
   }
 
   // Real-time channel for live draws (PLAN.md §6). Rooms and events arrive in step 8.
