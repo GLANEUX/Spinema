@@ -7,6 +7,7 @@ import type { Health } from '@spinema/shared';
 import type { Env } from './env';
 import { registerAccounts, type AccountsDeps } from './accounts';
 import { registerFilms } from './films';
+import { WALL_PATH, WALL_PNG } from './mail/templates';
 import { LIMITS, createMessageLimiter } from './limits';
 import { createTmdb, type Tmdb } from './tmdb';
 
@@ -85,6 +86,15 @@ export async function buildServer({ env, pingDb, accounts, tmdb }: ServerDeps) {
       };
       return reply.status(up ? 200 : 503).send(body);
     },
+  );
+
+  // Background of the e-mails (mail/templates.ts): mail apps and their image proxies fetch it.
+  app.get(WALL_PATH, (_request, reply) =>
+    reply
+      .header('Content-Type', 'image/png')
+      .header('Cache-Control', 'public, max-age=604800')
+      .header('Cross-Origin-Resource-Policy', 'cross-origin')
+      .send(WALL_PNG),
   );
 
   if (accounts) {

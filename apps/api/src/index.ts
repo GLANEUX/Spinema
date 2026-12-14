@@ -1,7 +1,7 @@
 import { createDb } from '@spinema/db';
 import { createAuth } from './auth';
 import { loadEnv } from './env';
-import { createMailer, templates } from './mail';
+import { createMailer, createTemplates } from './mail';
 import { buildServer } from './server';
 import { createTmdb } from './tmdb';
 
@@ -15,7 +15,7 @@ const auth = createAuth({
   db: database.db,
   env,
   mailer: createMailer(env, mailLog),
-  templates,
+  templates: createTemplates(env.BETTER_AUTH_URL),
 });
 const { app } = await buildServer({
   env,

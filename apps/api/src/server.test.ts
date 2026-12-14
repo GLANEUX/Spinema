@@ -39,6 +39,18 @@ describe('GET /health', () => {
   });
 });
 
+describe('GET /mail/mur.png', () => {
+  it('serves the e-mail wall as a cacheable PNG that mail apps may load', async () => {
+    const app = await start(true);
+    const res = await app.inject({ method: 'GET', url: '/mail/mur.png' });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('image/png');
+    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(res.headers['cache-control']).toContain('max-age=604800');
+    expect(res.rawPayload.subarray(1, 4).toString()).toBe('PNG');
+  });
+});
+
 describe('errors', () => {
   it('hides internal details and keeps client errors readable', async () => {
     const app = await start(true);
