@@ -222,3 +222,54 @@ export const libraryAdder = pgTable(
     index('library_adder_user_idx').on(table.userId),
   ],
 );
+
+// --- Collections and seen films (step 5) ---
+
+/** Films a person has seen: one yes per person, the same in every space (PLAN.md « Vu »). */
+export const watched = pgTable(
+  'watched',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    tmdbId: integer('tmdb_id')
+      .notNull()
+      .references(() => movie.tmdbId),
+    watchedAt: timestamp('watched_at').defaultNow().notNull(),
+    /** 'app' for now; Letterboxd later (PLAN.md §3). */
+    source: text('source').notNull().default('app'),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.tmdbId] })],
+);
+
+/** A named box of films in a space (« DVD », « Soirée horreur »…). */
+export const collection = pgTable(
+  'collection',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => space.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('collection_space_name').on(table.spaceId, sql`lower(${table.name})`)],
+);
+
+/** A film in a collection; it need not be in the space's « À voir ». */
+export const collectionItem = pgTable(
+  'collection_item',
+  {
+    collectionId: uuid('collection_id')
+      .notNull()
+      .references(() => collection.id, { onDelete: 'cascade' }),
+    tmdbId: integer('tmdb_id')
+      .notNull()
+      .references(() => movie.tmdbId),
+    addedAt: timestamp('added_at').defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.collectionId, table.tmdbId] })],
+);

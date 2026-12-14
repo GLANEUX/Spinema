@@ -20,7 +20,7 @@ export const FILM_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
 /** TMDB calls at once when a search brings films the cache does not know yet. */
 const PARALLEL_FETCHES = 6;
 
-type MovieRow = typeof schema.movie.$inferSelect;
+export type MovieRow = typeof schema.movie.$inferSelect;
 
 export interface FilmsDeps {
   auth: Auth;
@@ -68,7 +68,7 @@ export function toRow(movie: TmdbMovie, refreshedAt: Date): MovieRow {
   };
 }
 
-const summary = (row: MovieRow): FilmSummary => ({
+export const summary = (row: MovieRow): FilmSummary => ({
   tmdbId: row.tmdbId,
   title: row.title,
   originalTitle: row.originalTitle,
@@ -123,14 +123,14 @@ export function createFilmCache({ db, tmdb, now = () => new Date() }: Omit<Films
   return { many, one: async (id: number) => (await many([id]))[0] ?? null };
 }
 
-const idParams = z.object({ tmdbId: z.coerce.number().int().positive().max(2_147_483_647) });
+export const idParams = z.object({ tmdbId: z.coerce.number().int().positive().max(2_147_483_647) });
 const searchQuery = z.object({
   q: z.string().trim().min(1).max(100),
   page: z.coerce.number().int().min(1).max(50).default(1),
 });
 
-/** Search, film page and my « À voir » list (PLAN.md step 4). */
-export async function registerFilms(app: FastifyInstance, deps: FilmsDeps) {
+/** What the film routes share: the cache, the signed-in member, the usual errors. */
+export function createFilmContext(deps: FilmsDeps) {
   const { auth, db } = deps;
   const now = deps.now ?? (() => new Date());
   const films = createFilmCache(deps);
@@ -182,6 +182,54 @@ export async function registerFilms(app: FastifyInstance, deps: FilmsDeps) {
     }
   }
 
+  /**
+   * The film with this id, cached, that this member may see; otherwise undefined once the error
+   * (404, 403, 503) is sent.
+   */
+  async function visibleFilm(
+    reply: FastifyReply,
+    user: { age: number },
+    tmdbId: number,
+  ): Promise<MovieRow | undefined> {
+    const result = await withTmdb(reply, () => films.one(tmdbId));
+    if (!result.ok) return undefined;
+    const row = result.value;
+    if (!row) {
+      await notFound(reply);
+      return undefined;
+    }
+    if (!canSee(row.certification, user.age)) {
+      await tooYoung(reply);
+      return undefined;
+    }
+    return row;
+  }
+
+  return { db, now, films, member, badRequest, notFound, tooYoung, withTmdb, visibleFilm };
+}
+export type FilmContext = ReturnType<typeof createFilmContext>;
+
+/** Search, film page and my « À voir » list (PLAN.md step 4). */
+export async function registerFilms(app: FastifyInstance, context: FilmContext, tmdb: Tmdb) {
+  const { db, films, member, badRequest, notFound, withTmdb, visibleFilm } = context;
+
+  async function hasSeen(userId: string, tmdbId: number) {
+    const [row] = await db
+      .select({ at: schema.watched.watchedAt })
+      .from(schema.watched)
+      .where(and(eq(schema.watched.userId, userId), eq(schema.watched.tmdbId, tmdbId)));
+    return Boolean(row);
+  }
+
+  async function collectionsWith(spaceId: string, tmdbId: number) {
+    const rows = await db
+      .select({ id: schema.collection.id })
+      .from(schema.collectionItem)
+      .innerJoin(schema.collection, eq(schema.collection.id, schema.collectionItem.collectionId))
+      .where(and(eq(schema.collection.spaceId, spaceId), eq(schema.collectionItem.tmdbId, tmdbId)));
+    return rows.map((r) => r.id);
+  }
+
   async function inMyList(spaceId: string, tmdbId: number) {
     const [row] = await db
       .select({ id: schema.libraryItem.id })
@@ -199,7 +247,7 @@ export async function registerFilms(app: FastifyInstance, deps: FilmsDeps) {
       const user = await member(request, reply);
       if (!user) return reply;
       const result = await withTmdb(reply, async () => {
-        const found = await deps.tmdb.search(query.data.q, query.data.page);
+        const found = await tmdb.search(query.data.q, query.data.page);
         return { found, rows: await films.many(found.ids) };
       });
       if (!result.ok) return reply;
@@ -219,11 +267,8 @@ export async function registerFilms(app: FastifyInstance, deps: FilmsDeps) {
     if (!params.success) return notFound(reply);
     const user = await member(request, reply);
     if (!user) return reply;
-    const result = await withTmdb(reply, () => films.one(params.data.tmdbId));
-    if (!result.ok) return reply;
-    const row = result.value;
-    if (!row) return notFound(reply);
-    if (!canSee(row.certification, user.age)) return tooYoung(reply);
+    const row = await visibleFilm(reply, user, params.data.tmdbId);
+    if (!row) return reply;
     const film: Film = {
       ...summary(row),
       releaseDate: row.releaseDate,
@@ -238,6 +283,8 @@ export async function registerFilms(app: FastifyInstance, deps: FilmsDeps) {
       cast: row.cast,
       trailerYoutubeKey: row.trailerYoutubeKey,
       inMyList: await inMyList(user.spaceId, row.tmdbId),
+      seen: await hasSeen(user.id, row.tmdbId),
+      collectionIds: await collectionsWith(user.spaceId, row.tmdbId),
     };
     return film;
   });
@@ -248,15 +295,27 @@ export async function registerFilms(app: FastifyInstance, deps: FilmsDeps) {
     const user = await member(request, reply);
     if (!user) return reply;
     const rows = await db
-      .select({ movie: schema.movie, addedAt: schema.libraryItem.createdAt })
+      .select({
+        movie: schema.movie,
+        addedAt: schema.libraryItem.createdAt,
+        seenAt: schema.watched.watchedAt,
+      })
       .from(schema.libraryItem)
       .innerJoin(schema.movie, eq(schema.movie.tmdbId, schema.libraryItem.tmdbId))
+      .leftJoin(
+        schema.watched,
+        and(
+          eq(schema.watched.tmdbId, schema.libraryItem.tmdbId),
+          eq(schema.watched.userId, user.id),
+        ),
+      )
       .where(eq(schema.libraryItem.spaceId, user.spaceId))
       .orderBy(desc(schema.libraryItem.createdAt));
     return {
-      films: rows.map(({ movie, addedAt }) => ({
+      films: rows.map(({ movie, addedAt, seenAt }) => ({
         ...summary(movie),
         addedAt: addedAt.toISOString(),
+        seen: seenAt !== null,
       })),
     };
   });
@@ -266,11 +325,8 @@ export async function registerFilms(app: FastifyInstance, deps: FilmsDeps) {
     if (!params.success) return notFound(reply);
     const user = await member(request, reply);
     if (!user) return reply;
-    const result = await withTmdb(reply, () => films.one(params.data.tmdbId));
-    if (!result.ok) return reply;
-    const row = result.value;
-    if (!row) return notFound(reply);
-    if (!canSee(row.certification, user.age)) return tooYoung(reply);
+    const row = await visibleFilm(reply, user, params.data.tmdbId);
+    if (!row) return reply;
     await db.transaction(async (tx) => {
       const [item] = await tx
         .insert(schema.libraryItem)

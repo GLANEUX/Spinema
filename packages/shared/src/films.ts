@@ -112,6 +112,22 @@ export interface Film extends FilmSummary {
   trailerYoutubeKey: string | null;
   /** In the signed-in person's « À voir ». */
   inMyList: boolean;
+  /** The signed-in person has seen it (PLAN.md « Vu / pas vu »). */
+  seen: boolean;
+  /** Ids of the signed-in person's collections holding it. */
+  collectionIds: string[];
+}
+
+/** A film on a shelf: my « À voir », a collection. */
+export interface ShelfFilm extends FilmSummary {
+  seen: boolean;
+}
+
+/** A collection, with its films' ids (newest first) for the box's preview. */
+export interface CollectionSummary {
+  id: string;
+  name: string;
+  tmdbIds: number[];
 }
 
 export interface FilmSearch {

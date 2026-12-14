@@ -55,11 +55,13 @@
 
 4. Films + À voir
    - [x] API : proxy TMDB avec cache d'une semaine, recherche, fiche, mon « À voir », filtrage par l'âge
-   - [ ] Jeton TMDB sur le staging : `./scripts/set-staging-tmdb.sh`
+   - [x] Jeton TMDB sur le staging : `./scripts/set-staging-tmdb.sh`
    - [x] App : onglets (Machine, Étagère, Trouver, Moi), recherche, fiche film avec bande-annonce (ouverte dans YouTube), étagère « À voir »
    - [x] Mention TMDB dans « Moi » (texte exigé par leurs conditions)
    - [ ] Logo TMDB à côté de la mention (fichier officiel à ajouter dans `apps/mobile/assets`)
 5. Collections, vu / pas vu, catégories auto
+   - [x] API : films vus (par personne), collections de mon espace perso (50 au plus, noms uniques), catégories auto des films à voir (fonctions pures dans `packages/shared`)
+   - [ ] App : planche « Déjà vus », tampon « Je l'ai vu » sur la fiche, cartons des collections et « Ranger par » (genres, types, durées, époques, langues, réalisateurs, notes, classifications)
 6. Machine en perso
 7. Salons
 8. Machine en salon (séances, vetos, temps réel)
