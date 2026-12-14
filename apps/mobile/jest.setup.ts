@@ -5,3 +5,13 @@ jest.mock('react-native-keyboard-controller', () =>
 jest.mock('@react-native-community/datetimepicker', () => ({
   DateTimePickerAndroid: { open: jest.fn() },
 }));
+jest.mock('expo-audio', () => ({
+  createAudioPlayer: jest.fn(() => ({ play: jest.fn(), seekTo: jest.fn(async () => {}) })),
+  setAudioModeAsync: jest.fn(async () => {}),
+}));
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(async () => {}),
+  notificationAsync: jest.fn(async () => {}),
+  ImpactFeedbackStyle: { Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success' },
+}));

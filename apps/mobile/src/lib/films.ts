@@ -4,6 +4,8 @@ import type {
   Film,
   FilmSearch,
   FilmSummary,
+  MachineSetup,
+  NowShowing,
   ShelfFilm,
 } from '@spinema/shared';
 import { API_URL } from './api';
@@ -126,6 +128,20 @@ export const removeFromCollection = (id: string, tmdbId: number) =>
 
 export const getCategories = async (signal?: AbortSignal) =>
   (await request<{ categories: Category[] }>('/me/categories', { signal })).categories;
+
+// --- Slot machine and « À l'affiche » ---
+
+export const getMachine = (signal?: AbortSignal) =>
+  request<MachineSetup>('/me/machine', { signal });
+
+export const getNowShowing = async (signal?: AbortSignal) =>
+  (await request<{ nowShowing: NowShowing | null }>('/me/a-l-affiche', { signal })).nowShowing;
+
+export const showFilm = async (tmdbId: number) =>
+  (await request<{ nowShowing: NowShowing }>(`/me/a-l-affiche/${tmdbId}`, { method: 'PUT' }))
+    .nowShowing;
+
+export const ejectFilm = () => request<void>('/me/a-l-affiche', { method: 'DELETE' });
 
 /** Message of any error, for a Note. */
 export const messageOf = (error: unknown) =>

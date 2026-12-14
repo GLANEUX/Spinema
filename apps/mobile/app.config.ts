@@ -46,6 +46,8 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-font',
     '@react-native-community/datetimepicker',
+    // Playback only: no microphone permission, no background service.
+    ['expo-audio', { recordAudioAndroid: false, enableBackgroundPlayback: false }],
     [
       'expo-splash-screen',
       { backgroundColor: '#1B1714', image: './assets/splash-icon.png', imageWidth: 160 },
