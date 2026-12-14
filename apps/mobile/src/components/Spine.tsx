@@ -9,21 +9,25 @@ const LABEL_WIDTH = 26;
 export function Spine({
   film,
   seen = false,
+  compact = false,
   onPress,
 }: {
   film: FilmSummary;
+  /** Shorter, for the machine's reel. */
+  compact?: boolean;
   /** Seen: the label greys and a red « vu » is stamped across (mockup « vt.seen »). */
   seen?: boolean;
-  onPress: () => void;
+  onPress?: () => void;
 }) {
   // Not all the same height, like real boxes.
-  const height = 160 + (film.tmdbId % 3) * 8;
+  const height = (compact ? 112 : 160) + (film.tmdbId % 3) * 8;
   const label = height - 22;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={seen ? `${film.title}, vu` : film.title}
-      accessibilityHint="Ouvre sa fiche"
+      accessibilityHint={onPress ? 'Ouvre sa fiche' : undefined}
+      disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [styles.spine, { height }, pressed && styles.pulled]}
     >

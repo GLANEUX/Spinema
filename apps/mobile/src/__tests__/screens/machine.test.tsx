@@ -1,0 +1,224 @@
+import { AccessibilityInfo, Alert } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import type { MachineFilm, NowShowing } from '@spinema/shared';
+import * as films from '../../lib/films';
+import * as settings from '../../lib/settings';
+import Machine from '../../app/(tabs)/index';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), navigate: jest.fn() },
+  useFocusEffect: (effect: () => void | (() => void)) =>
+    jest.requireActual('react').useEffect(effect, [effect]),
+}));
+jest.mock('../../lib/auth', () => ({ authClient: { getCookie: jest.fn(async () => '') } }));
+jest.mock('../../lib/settings', () => ({
+  loadSound: jest.fn(async () => true),
+  saveSound: jest.fn(),
+  loadMachineSettings: jest.fn(async () => null),
+  saveMachineSettings: jest.fn(async () => {}),
+}));
+jest.mock('../../lib/films', () => {
+  const actual = jest.requireActual('../../lib/films');
+  return {
+    ...actual,
+    getMachine: jest.fn(),
+    getCollections: jest.fn(),
+    getNowShowing: jest.fn(),
+    showFilm: jest.fn(),
+    ejectFilm: jest.fn(),
+    markSeen: jest.fn(),
+  };
+});
+
+const api = films as unknown as Record<
+  'getMachine' | 'getCollections' | 'getNowShowing' | 'showFilm' | 'ejectFilm' | 'markSeen',
+  jest.Mock
+>;
+const film = (tmdbId: number, extra: Partial<MachineFilm> = {}): MachineFilm => ({
+  tmdbId,
+  title: `Film ${tmdbId}`,
+  originalTitle: `Film ${tmdbId}`,
+  year: 2000,
+  posterPath: null,
+  certification: 'TP',
+  seen: false,
+  runtime: 100,
+  genres: [35],
+  inMyList: true,
+  collectionIds: [],
+  ...extra,
+});
+const showing = (f: MachineFilm): NowShowing => ({ film: f, acceptedAt: '2026-12-14T20:00:00Z' });
+const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  for (const name of [
+    'getMachine',
+    'getCollections',
+    'getNowShowing',
+    'showFilm',
+    'ejectFilm',
+    'markSeen',
+  ] as const)
+    api[name].mockReset();
+  api.getMachine.mockResolvedValue({ age: 30, films: [film(1), film(2)] });
+  api.getCollections.mockResolvedValue([]);
+  api.getNowShowing.mockResolvedValue(null);
+  // No animation in tests: the reel lands at once.
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  // The first film of the machine always wins.
+  jest.spyOn(Math, 'random').mockReturnValue(0);
+});
+afterEach(() => jest.restoreAllMocks());
+
+async function draw() {
+  await press('▶ Piocher une cassette');
+  return screen.findByText('Touche l’écran pour sa fiche.');
+}
+
+describe('Machine', () => {
+  it('counts the cassettes and says when there is nothing on', async () => {
+    await render(<Machine />);
+    expect(await screen.findByText('02 K7')).toBeTruthy();
+    expect(screen.getByText('Rien à l’affiche.')).toBeTruthy();
+  });
+
+  it('sends to « Trouver » when the shelf is empty', async () => {
+    api.getMachine.mockResolvedValue({ age: 30, films: [] });
+    await render(<Machine />);
+    expect(await screen.findByText(/Ton étagère est vide/)).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: '▶ Piocher une cassette' }).props.accessibilityState,
+    ).toMatchObject({ disabled: true });
+    await press('Trouver des films');
+    expect(router.navigate).toHaveBeenCalledWith('/trouver');
+  });
+
+  it('needs two cassettes', async () => {
+    api.getMachine.mockResolvedValue({ age: 30, films: [film(1), film(2, { seen: true })] });
+    await render(<Machine />);
+    expect(await screen.findByText(/Il faut au moins 2 cassettes/)).toBeTruthy();
+  });
+
+  it('draws a film, keeps it and puts it « À l’affiche »', async () => {
+    await render(<Machine />);
+    await screen.findByText('02 K7');
+    await draw();
+    expect(screen.getByRole('button', { name: 'Film 1 : ouvrir la fiche' })).toBeTruthy();
+    api.showFilm.mockRejectedValueOnce(new films.FilmsError(films.OFFLINE, 0));
+    await press('▶ On garde');
+    expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
+    api.showFilm.mockResolvedValueOnce(showing(film(1)));
+    await press('▶ On garde');
+    expect(api.showFilm).toHaveBeenLastCalledWith(1);
+    expect(await screen.findByText('▶ PLAY')).toBeTruthy();
+    expect(screen.queryByText('Touche l’écran pour sa fiche.')).toBeNull();
+    await press('Film 1 : ouvrir la fiche');
+    expect(router.push).toHaveBeenCalledWith('/film/1');
+  });
+
+  it('rewinds, and asks before replacing the film on the screen', async () => {
+    api.getNowShowing.mockResolvedValue(showing(film(2)));
+    await render(<Machine />);
+    await screen.findByText('▶ PLAY');
+    await draw();
+    await press('◀◀ Rembobiner');
+    expect(await screen.findByText('Touche l’écran pour sa fiche.')).toBeTruthy();
+    const alert = jest.spyOn(Alert, 'alert');
+    await press('▶ On garde');
+    expect(alert.mock.calls[0]![0]).toBe('Remplacer « Film 2 » ?');
+    api.showFilm.mockResolvedValueOnce(showing(film(1)));
+    await act(async () => alert.mock.calls[0]![2]![1]!.onPress!());
+    expect(api.showFilm).toHaveBeenCalledWith(1);
+  });
+
+  it('opens the film page from the result', async () => {
+    await render(<Machine />);
+    await screen.findByText('02 K7');
+    await draw();
+    await press('Film 1 : ouvrir la fiche');
+    expect(router.push).toHaveBeenCalledWith('/film/1');
+  });
+
+  it('ejects the film, or marks it seen', async () => {
+    api.getNowShowing.mockResolvedValue(showing(film(1)));
+    await render(<Machine />);
+    await screen.findByText('▶ PLAY');
+    api.ejectFilm.mockRejectedValueOnce(new films.FilmsError(films.OFFLINE, 0));
+    await press('Éjecter le film à l’affiche');
+    expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
+    api.ejectFilm.mockResolvedValueOnce(undefined);
+    await press('Éjecter le film à l’affiche');
+    expect(await screen.findByText('Rien à l’affiche.')).toBeTruthy();
+
+    api.getNowShowing.mockResolvedValue(showing(film(2)));
+    await render(<Machine />);
+    await screen.findByText('▶ PLAY');
+    api.markSeen.mockRejectedValueOnce(new films.FilmsError(films.OFFLINE, 0));
+    await press('Je l’ai vu');
+    expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
+    api.markSeen.mockResolvedValueOnce({ film: { ...film(2), seen: true } });
+    api.getNowShowing.mockResolvedValue(null);
+    await press('Je l’ai vu');
+    expect(api.markSeen).toHaveBeenLastCalledWith(2);
+    expect(await screen.findByText('Rien à l’affiche.')).toBeTruthy();
+  });
+
+  it('tunes the machine with the remote, and remembers it', async () => {
+    api.getMachine.mockResolvedValue({
+      age: 15,
+      films: [
+        film(1, { runtime: 80, genres: [27] }),
+        film(2, { runtime: 140 }),
+        film(3, { inMyList: false, collectionIds: ['c1'] }),
+        film(4, { inMyList: false, collectionIds: ['c1'], seen: true }),
+      ],
+    });
+    api.getCollections.mockResolvedValue([{ id: 'c1', name: 'DVD', tmdbIds: [3, 4] }]);
+    await render(<Machine />);
+    await screen.findByText('02 K7');
+    await press('Télécommande : réglages de la machine');
+    expect(screen.getByText('02 K7 dans la machine')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: '-16, bloqué par ton âge' }).props.accessibilityState,
+    ).toMatchObject({ disabled: true });
+    await press('1 h 30');
+    expect(screen.getByText('01 K7 dans la machine')).toBeTruthy();
+    expect(settings.saveMachineSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ maxRuntime: 90 }),
+    );
+    await press('sans limite');
+    await press('Horreur');
+    expect(screen.getByText('01 K7 dans la machine')).toBeTruthy();
+    await press('tous');
+    await press('TP');
+    expect(screen.getByText('00 K7 dans la machine')).toBeTruthy();
+    await press('TP');
+    await press('DVD');
+    expect(screen.getByText('01 K7 dans la machine')).toBeTruthy();
+    await press('inclure les films que j’ai vus');
+    expect(screen.getByText('02 K7 dans la machine')).toBeTruthy();
+    await press('mon « À voir »');
+    expect(screen.getByText('02 K7 dans la machine')).toBeTruthy();
+    await press('Reposer la télécommande');
+    expect(screen.queryByText('02 K7 dans la machine')).toBeNull();
+  });
+
+  it('starts from the remembered settings', async () => {
+    (settings.loadMachineSettings as jest.Mock).mockResolvedValueOnce({ maxRuntime: 90 });
+    api.getMachine.mockResolvedValue({
+      age: 30,
+      films: [film(1, { runtime: 80 }), film(2, { runtime: 140 }), film(3, { runtime: 85 })],
+    });
+    await render(<Machine />);
+    expect(await screen.findByText('02 K7')).toBeTruthy();
+  });
+
+  it('says when the machine cannot load', async () => {
+    api.getMachine.mockRejectedValue(new films.FilmsError(films.OFFLINE, 0));
+    await render(<Machine />);
+    expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
+  });
+});
