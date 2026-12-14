@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -30,7 +30,12 @@ export default function RootLayout() {
 
   // The session comes from expo-secure-store first, then from the API (docs/comptes.md).
   const { data: session, isPending } = authClient.useSession();
-  const ready = (loaded || Boolean(error)) && !isPending;
+  // Only the first check holds the splash screen. Better Auth checks again each time the app comes
+  // back to the front, and signed out that sets isPending: unmounting the Stack then would send
+  // the person back to the sign-in screen, losing what they were typing.
+  const known = useRef(false);
+  if (!isPending) known.current = true;
+  const ready = (loaded || Boolean(error)) && known.current;
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
