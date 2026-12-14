@@ -2,12 +2,24 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { theme, tmdbImage, type Film } from '@spinema/shared';
+import { theme, tmdbImage, type CollectionSummary, type Film } from '@spinema/shared';
+import { CartonForm } from '../../components/CartonForm';
 import { CertBadge } from '../../components/CertBadge';
 import { Key } from '../../components/Key';
 import { Note } from '../../components/Memo';
 import { TextLink } from '../../components/TextLink';
-import { addToMyList, getFilm, messageOf, removeFromMyList } from '../../lib/films';
+import {
+  addToCollection,
+  addToMyList,
+  createCollection,
+  getCollections,
+  getFilm,
+  markSeen,
+  messageOf,
+  removeFromCollection,
+  removeFromMyList,
+  unmarkSeen,
+} from '../../lib/films';
 
 const formatNote = (n: number) => n.toFixed(1).replace('.', ',');
 const formatRuntime = (min: number) =>
@@ -22,6 +34,8 @@ export default function FilmPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [boxes, setBoxes] = useState<CollectionSummary[]>([]);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -31,6 +45,10 @@ export default function FilmPage() {
       .catch((e: unknown) => {
         if (!ctrl.signal.aborted) setError(messageOf(e));
       });
+    // The boxes only help to file the film: without them the page still works.
+    getCollections(ctrl.signal)
+      .then(setBoxes)
+      .catch(() => {});
     return () => ctrl.abort();
   }, [tmdbId, attempt]);
 
@@ -48,6 +66,48 @@ export default function FilmPage() {
       setActionError(messageOf(e));
     }
     setBusy(false);
+  }
+
+  async function toggleSeen() {
+    if (!film) return;
+    setActionError(null);
+    const seen = !film.seen;
+    setFilm({ ...film, seen });
+    try {
+      if (seen) await markSeen(film.tmdbId);
+      else await unmarkSeen(film.tmdbId);
+    } catch (e) {
+      setFilm({ ...film, seen: !seen });
+      setActionError(messageOf(e));
+    }
+  }
+
+  async function toggleBox(id: string) {
+    if (!film) return;
+    setActionError(null);
+    const inside = film.collectionIds.includes(id);
+    const before = film;
+    setFilm({
+      ...film,
+      collectionIds: inside
+        ? film.collectionIds.filter((c) => c !== id)
+        : [...film.collectionIds, id],
+    });
+    try {
+      if (inside) await removeFromCollection(id, film.tmdbId);
+      else await addToCollection(id, film.tmdbId);
+    } catch (e) {
+      setFilm(before);
+      setActionError(messageOf(e));
+    }
+  }
+
+  async function createBox(name: string) {
+    if (!film) return;
+    const box = await createCollection(name);
+    setBoxes((b) => [...b, box]);
+    setCreating(false);
+    await toggleBox(box.id);
   }
 
   return (
@@ -74,6 +134,59 @@ export default function FilmPage() {
           )}
           {film ? (
             <View style={styles.actions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: film.seen }}
+                accessibilityLabel={film.seen ? 'Vu, touche pour annuler' : 'Je l’ai vu'}
+                onPress={() => void toggleSeen()}
+                style={[styles.stamp, film.seen && styles.stampOn]}
+              >
+                <Text style={[styles.stampText, film.seen && styles.stampTextOn]}>
+                  {film.seen ? 'Vu ✓' : 'Je l’ai vu'}
+                </Text>
+              </Pressable>
+              <View style={styles.bins}>
+                <Text style={styles.binsTitle}>Ranger dans un carton</Text>
+                <View style={styles.tickets}>
+                  {boxes.map((box, i) => {
+                    const on = film.collectionIds.includes(box.id);
+                    return (
+                      <Pressable
+                        key={box.id}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: on }}
+                        accessibilityLabel={box.name}
+                        onPress={() => void toggleBox(box.id)}
+                        style={[
+                          styles.ticket,
+                          on && styles.ticketOn,
+                          { transform: [{ rotate: `${[-1.5, 1, -0.5][i % 3]}deg` }] },
+                        ]}
+                      >
+                        <Text style={styles.ticketText}>{on ? `✓ ${box.name}` : box.name}</Text>
+                      </Pressable>
+                    );
+                  })}
+                  {creating ? null : (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Nouveau carton"
+                      onPress={() => setCreating(true)}
+                      style={[styles.ticket, styles.ticketNew]}
+                    >
+                      <Text style={styles.ticketNewText}>+ nouveau</Text>
+                    </Pressable>
+                  )}
+                </View>
+                {creating ? (
+                  <CartonForm
+                    title="Nouveau carton"
+                    submitLabel="Créer et ranger"
+                    onSubmit={createBox}
+                    onCancel={() => setCreating(false)}
+                  />
+                ) : null}
+              </View>
               {actionError ? <Note tone="error">{actionError}</Note> : null}
               <Key
                 label={film.inMyList ? 'Retirer de mon « À voir »' : 'Ajouter à mon « À voir »'}
@@ -256,5 +369,44 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: '#1A1612',
   },
-  actions: { gap: 10 },
+  actions: { gap: 14 },
+  stamp: {
+    alignSelf: 'flex-start',
+    minHeight: theme.touche.zoneMin,
+    justifyContent: 'center',
+    borderWidth: 3,
+    borderColor: '#B2362A',
+    borderRadius: 4,
+    paddingHorizontal: 14,
+    transform: [{ rotate: '-2deg' }],
+  },
+  stampOn: { backgroundColor: '#B2362A' },
+  stampText: {
+    fontFamily: theme.fonts.imprime,
+    fontSize: 19,
+    textTransform: 'uppercase',
+    color: '#B2362A',
+  },
+  stampTextOn: { color: PAPER },
+  bins: { gap: 8 },
+  binsTitle: { fontFamily: theme.fonts.main, fontSize: 20, color: '#4A443C' },
+  tickets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  ticket: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderRadius: 3,
+    backgroundColor: '#E7DCC2',
+    borderBottomWidth: 2,
+    borderBottomColor: '#B9AB8A',
+  },
+  ticketOn: { backgroundColor: c.carton, borderBottomColor: '#7A5C38' },
+  ticketText: { fontFamily: theme.fonts.feutre, fontSize: 15, color: c.feutre },
+  ticketNew: {
+    backgroundColor: 'transparent',
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: '#B9AB8A',
+  },
+  ticketNewText: { fontFamily: theme.fonts.main, fontSize: 18, color: '#4A443C' },
 });

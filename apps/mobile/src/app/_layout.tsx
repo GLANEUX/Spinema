@@ -54,6 +54,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           {/* The back of the box slides up over the tabs. */}
           <Stack.Screen name="film/[id]" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="carton/[id]" options={{ animation: 'slide_from_bottom' }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="connexion" />

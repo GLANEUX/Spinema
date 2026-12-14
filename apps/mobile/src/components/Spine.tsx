@@ -6,14 +6,23 @@ export const SPINE_WIDTH = 34;
 const LABEL_WIDTH = 26;
 
 /** A cassette standing on the shelf: its spine with a handwritten label (mockup, « vt »). */
-export function Spine({ film, onPress }: { film: FilmSummary; onPress: () => void }) {
+export function Spine({
+  film,
+  seen = false,
+  onPress,
+}: {
+  film: FilmSummary;
+  /** Seen: the label greys and a red « vu » is stamped across (mockup « vt.seen »). */
+  seen?: boolean;
+  onPress: () => void;
+}) {
   // Not all the same height, like real boxes.
   const height = 160 + (film.tmdbId % 3) * 8;
   const label = height - 22;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={film.title}
+      accessibilityLabel={seen ? `${film.title}, vu` : film.title}
       accessibilityHint="Ouvre sa fiche"
       onPress={onPress}
       style={({ pressed }) => [styles.spine, { height }, pressed && styles.pulled]}
@@ -32,7 +41,13 @@ export function Spine({ film, onPress }: { film: FilmSummary; onPress: () => voi
         >
           {film.title}
         </Text>
+        {seen ? <View style={styles.dust} /> : null}
       </View>
+      {seen ? (
+        <Text style={styles.stamp} accessible={false}>
+          vu
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -48,6 +63,17 @@ const styles = StyleSheet.create({
   },
   pulled: { transform: [{ translateY: -12 }, { rotate: '-4deg' }] },
   label: { width: LABEL_WIDTH, overflow: 'hidden' },
+  dust: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(36, 33, 32, 0.45)' },
+  stamp: {
+    position: 'absolute',
+    top: '40%',
+    fontFamily: theme.fonts.feutre,
+    fontSize: 17,
+    color: '#C2392C',
+    transform: [{ rotate: '-70deg' }],
+    textShadowColor: theme.colors.etiquette,
+    textShadowRadius: 2,
+  },
   title: {
     position: 'absolute',
     height: LABEL_WIDTH,

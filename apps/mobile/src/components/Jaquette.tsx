@@ -7,11 +7,20 @@ export const labelColor = (tmdbId: number) =>
   theme.colors.etiquettes[tmdbId % theme.colors.etiquettes.length] as string;
 
 /** A VHS box seen from the front: the poster in its plastic case (mockup, « jaq »). */
-export function Jaquette({ film, onPress }: { film: FilmSummary; onPress: () => void }) {
+export function Jaquette({
+  film,
+  seen = false,
+  onPress,
+}: {
+  film: FilmSummary;
+  /** Seen: greyed with a red « vu » across. */
+  seen?: boolean;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${film.title}${film.year ? `, ${film.year}` : ''}`}
+      accessibilityLabel={`${film.title}${film.year ? `, ${film.year}` : ''}${seen ? ', vu' : ''}`}
       accessibilityHint="Ouvre sa fiche"
       onPress={onPress}
       style={({ pressed }) => [styles.case, pressed && styles.pressed]}
@@ -39,6 +48,11 @@ export function Jaquette({ film, onPress }: { film: FilmSummary; onPress: () => 
         <View style={styles.cert}>
           <CertBadge certification={film.certification} size={24} />
         </View>
+        {seen ? (
+          <View style={styles.seen} accessible={false}>
+            <Text style={styles.stamp}>vu</Text>
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -66,4 +80,16 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   cert: { position: 'absolute', top: 4, right: 4 },
+  seen: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(36, 33, 32, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stamp: {
+    fontFamily: theme.fonts.feutre,
+    fontSize: 30,
+    color: '#E0503F',
+    transform: [{ rotate: '-18deg' }],
+  },
 });

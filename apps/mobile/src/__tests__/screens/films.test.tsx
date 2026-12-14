@@ -1,4 +1,4 @@
-import { Linking } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Film, FilmSummary } from '@spinema/shared';
@@ -6,6 +6,7 @@ import * as films from '../../lib/films';
 import Find from '../../app/(tabs)/trouver';
 import Shelf from '../../app/(tabs)/etagere';
 import FilmPage from '../../app/film/[id]';
+import CartonPage from '../../app/carton/[id]';
 
 jest.mock('expo-router', () => ({
   router: {
@@ -30,13 +31,39 @@ jest.mock('../../lib/films', () => {
     getMyList: jest.fn(),
     addToMyList: jest.fn(),
     removeFromMyList: jest.fn(),
+    getSeen: jest.fn(),
+    markSeen: jest.fn(),
+    unmarkSeen: jest.fn(),
+    getCollections: jest.fn(),
+    createCollection: jest.fn(),
+    renameCollection: jest.fn(),
+    deleteCollection: jest.fn(),
+    getCollection: jest.fn(),
+    addToCollection: jest.fn(),
+    removeFromCollection: jest.fn(),
+    getCategories: jest.fn(),
   };
 });
 
-const api = films as unknown as Record<
-  'searchFilms' | 'getFilm' | 'getMyList' | 'addToMyList' | 'removeFromMyList',
-  jest.Mock
->;
+const NAMES = [
+  'searchFilms',
+  'getFilm',
+  'getMyList',
+  'addToMyList',
+  'removeFromMyList',
+  'getSeen',
+  'markSeen',
+  'unmarkSeen',
+  'getCollections',
+  'createCollection',
+  'renameCollection',
+  'deleteCollection',
+  'getCollection',
+  'addToCollection',
+  'removeFromCollection',
+  'getCategories',
+] as const;
+const api = films as unknown as Record<(typeof NAMES)[number], jest.Mock>;
 const summary = (tmdbId: number, extra: Partial<FilmSummary> = {}): FilmSummary => ({
   tmdbId,
   title: `Film ${tmdbId}`,
@@ -69,16 +96,11 @@ const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('butto
 beforeEach(() => {
   jest.clearAllMocks();
   // No answer left over from another test.
-  for (const name of [
-    'searchFilms',
-    'getFilm',
-    'getMyList',
-    'addToMyList',
-    'removeFromMyList',
-  ] as const) {
-    api[name].mockReset();
-  }
+  for (const name of NAMES) api[name].mockReset();
   api.getMyList.mockResolvedValue([]);
+  api.getSeen.mockResolvedValue([]);
+  api.getCollections.mockResolvedValue([]);
+  api.getCategories.mockResolvedValue([]);
 });
 
 describe('Trouver', () => {
@@ -243,5 +265,201 @@ describe('Étagère', () => {
     await act(() => shelf.props.refreshControl.props.onRefresh());
     expect(await screen.findByText('1 cassette à voir · touche-en une pour sa fiche')).toBeTruthy();
     expect(screen.queryByText(films.OFFLINE)).toBeNull();
+  });
+});
+
+describe('Étagère rangée', () => {
+  const listed = (tmdbId: number, seen = false) => ({ ...summary(tmdbId), addedAt: '', seen });
+
+  it('puts seen films on the « Déjà vus » plank, apart from those to see', async () => {
+    api.getMyList.mockResolvedValue([listed(1), listed(2, true)]);
+    api.getSeen.mockResolvedValue([{ ...summary(2), seen: true, seenAt: '' }]);
+    await render(<Shelf />);
+    expect(await screen.findByText('1 cassette à voir · touche-en une pour sa fiche')).toBeTruthy();
+    expect(screen.getByText('Déjà vus · 1')).toBeTruthy();
+    await press('Film 2, vu');
+    expect(router.push).toHaveBeenCalledWith('/film/2');
+    expect(screen.getByRole('button', { name: 'Film 1' })).toBeTruthy();
+  });
+
+  it('sorts the films to see in boxes by the chosen criterion', async () => {
+    api.getMyList.mockResolvedValue([listed(1), listed(2)]);
+    api.getCategories.mockResolvedValue([
+      { key: 'genre:27', criterion: 'genre', label: 'Horreur', tmdbIds: [1, 2] },
+      { key: 'epoque:1980', criterion: 'epoque', label: 'Années 80', tmdbIds: [1] },
+    ]);
+    await render(<Shelf />);
+    await screen.findByText('2 cassettes à voir · touche-en une pour sa fiche');
+    await press('époques');
+    expect(screen.getByRole('button', { name: 'Années 80, 1 film' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Horreur, 2 films' })).toBeNull();
+    await press('genres');
+    await press('Horreur, 2 films');
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/carton/[id]',
+      params: { id: 'auto', key: 'genre:27' },
+    });
+    await press('étagère');
+    expect(screen.getByRole('button', { name: 'Film 1' })).toBeTruthy();
+  });
+
+  it('shows my boxes and makes a new one', async () => {
+    api.getCollections.mockResolvedValue([{ id: 'c1', name: 'DVD', tmdbIds: [1, 2, 3] }]);
+    await render(<Shelf />);
+    await press('DVD, 3 films');
+    expect(router.push).toHaveBeenLastCalledWith('/carton/c1');
+    await press('+ nouveau carton');
+    await press('Ranger ce carton');
+    expect(screen.getByText('Donne un nom au carton.')).toBeTruthy();
+    api.createCollection.mockRejectedValueOnce(
+      new films.FilmsError('Tu as déjà une collection à ce nom.', 409),
+    );
+    await fireEvent.changeText(screen.getByLabelText('Nom du carton'), 'DVD');
+    await press('Ranger ce carton');
+    expect(await screen.findByText('Tu as déjà une collection à ce nom.')).toBeTruthy();
+    api.createCollection.mockResolvedValueOnce({ id: 'c2', name: 'Doudous', tmdbIds: [] });
+    await fireEvent.changeText(screen.getByLabelText('Nom du carton'), ' Doudous ');
+    await press('Ranger ce carton');
+    expect(api.createCollection).toHaveBeenLastCalledWith('Doudous');
+    expect(router.push).toHaveBeenLastCalledWith('/carton/c2');
+    expect(await screen.findByRole('button', { name: 'Doudous, 0 film' })).toBeTruthy();
+    await press('+ nouveau carton');
+    await fireEvent.press(screen.getByRole('link', { name: 'Annuler' }));
+    expect(screen.queryByLabelText('Nom du carton')).toBeNull();
+  });
+});
+
+describe('Fiche film rangée', () => {
+  beforeEach(() => (useLocalSearchParams as jest.Mock).mockReturnValue({ id: '1' }));
+
+  it('stamps the film seen, and unstamps it', async () => {
+    api.getFilm.mockResolvedValue(film());
+    await render(<FilmPage />);
+    await screen.findByText('Coraline');
+    api.markSeen.mockRejectedValueOnce(new films.FilmsError(films.OFFLINE, 0));
+    await press('Je l’ai vu');
+    expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Je l’ai vu' })).toBeTruthy();
+    api.markSeen.mockResolvedValueOnce({ film: { ...summary(1), seen: true } });
+    await press('Je l’ai vu');
+    expect(api.markSeen).toHaveBeenLastCalledWith(1);
+    expect(await screen.findByText('Vu ✓')).toBeTruthy();
+    api.unmarkSeen.mockResolvedValueOnce(undefined);
+    await press('Vu, touche pour annuler');
+    expect(api.unmarkSeen).toHaveBeenCalledWith(1);
+    expect(await screen.findByText('Je l’ai vu')).toBeTruthy();
+  });
+
+  it('files the film in boxes, and in a new one', async () => {
+    api.getFilm.mockResolvedValue(film({ collectionIds: ['c1'] }));
+    api.getCollections.mockResolvedValue([
+      { id: 'c1', name: 'DVD', tmdbIds: [1] },
+      { id: 'c2', name: 'Horreur', tmdbIds: [] },
+    ]);
+    await render(<FilmPage />);
+    const dvd = await screen.findByRole('checkbox', { name: 'DVD' });
+    expect(dvd.props.accessibilityState).toMatchObject({ checked: true });
+    api.removeFromCollection.mockResolvedValueOnce(undefined);
+    await fireEvent.press(dvd);
+    expect(api.removeFromCollection).toHaveBeenCalledWith('c1', 1);
+    expect(screen.getByRole('checkbox', { name: 'DVD' }).props.accessibilityState).toMatchObject({
+      checked: false,
+    });
+    api.addToCollection.mockRejectedValueOnce(new films.FilmsError('Pas à ton âge.', 403));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Horreur' }));
+    expect(await screen.findByText('Pas à ton âge.')).toBeTruthy();
+    expect(
+      screen.getByRole('checkbox', { name: 'Horreur' }).props.accessibilityState,
+    ).toMatchObject({ checked: false });
+
+    api.createCollection.mockResolvedValueOnce({ id: 'c3', name: 'Doudous', tmdbIds: [] });
+    api.addToCollection.mockResolvedValueOnce({ film: summary(1) });
+    await press('Nouveau carton');
+    await fireEvent.changeText(screen.getByLabelText('Nom du carton'), 'Doudous');
+    await press('Créer et ranger');
+    expect(api.addToCollection).toHaveBeenLastCalledWith('c3', 1);
+    const fresh = await screen.findByRole('checkbox', { name: 'Doudous' });
+    expect(fresh.props.accessibilityState).toMatchObject({ checked: true });
+  });
+
+  it('still works when the boxes cannot be loaded', async () => {
+    api.getFilm.mockResolvedValue(film());
+    api.getCollections.mockRejectedValue(new films.FilmsError(films.OFFLINE, 0));
+    await render(<FilmPage />);
+    expect(await screen.findByText('Coraline')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Nouveau carton' })).toBeTruthy();
+    expect(screen.queryByText(films.OFFLINE)).toBeNull();
+  });
+});
+
+describe('Carton ouvert', () => {
+  const shelfFilm = (tmdbId: number, seen = false) => ({ ...summary(tmdbId), seen });
+
+  it('shows my box, renames it and throws it away', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'c1' });
+    api.getCollection.mockResolvedValue({
+      collection: { id: 'c1', name: 'DVD' },
+      films: [shelfFilm(1), shelfFilm(2, true)],
+    });
+    await render(<CartonPage />);
+    expect(await screen.findByText('DVD')).toBeTruthy();
+    expect(screen.getByText('2 cassettes · dont 1 vue')).toBeTruthy();
+    await press('Film 2, 2001, vu');
+    expect(router.push).toHaveBeenCalledWith('/film/2');
+
+    await fireEvent.press(screen.getByRole('link', { name: 'Renommer' }));
+    api.renameCollection.mockResolvedValueOnce({ id: 'c1', name: 'Blu-ray' });
+    await fireEvent.changeText(screen.getByLabelText('Nom du carton'), 'Blu-ray');
+    await press('Enregistrer');
+    expect(api.renameCollection).toHaveBeenCalledWith('c1', 'Blu-ray');
+    expect(await screen.findByText('Blu-ray')).toBeTruthy();
+
+    const alert = jest.spyOn(Alert, 'alert');
+    await fireEvent.press(screen.getByRole('link', { name: 'Jeter le carton' }));
+    expect(alert.mock.calls[0]![0]).toBe('Jeter « Blu-ray » ?');
+    const buttons = alert.mock.calls[0]![2]!;
+    api.deleteCollection.mockRejectedValueOnce(new films.FilmsError(films.OFFLINE, 0));
+    await act(async () => buttons[1]!.onPress!());
+    expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
+    api.deleteCollection.mockResolvedValueOnce(undefined);
+    await act(async () => buttons[1]!.onPress!());
+    expect(api.deleteCollection).toHaveBeenCalledWith('c1');
+    expect(router.back).toHaveBeenCalled();
+  });
+
+  it('opens an automatic box with the films still to see', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'auto', key: 'genre:27' });
+    api.getCategories.mockResolvedValue([
+      { key: 'genre:27', criterion: 'genre', label: 'Horreur', tmdbIds: [1, 404] },
+    ]);
+    api.getMyList.mockResolvedValue([{ ...summary(1), addedAt: '', seen: false }]);
+    await render(<CartonPage />);
+    expect(await screen.findByText('Horreur')).toBeTruthy();
+    expect(screen.getByText('1 cassette')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Renommer' })).toBeNull();
+    (router.canGoBack as jest.Mock).mockReturnValueOnce(false);
+    await fireEvent.press(screen.getByRole('link', { name: 'Refermer le carton' }));
+    expect(router.replace).toHaveBeenCalledWith('/etagere');
+  });
+
+  it('says when a box is empty or gone, and retries', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'auto', key: 'genre:1' });
+    await render(<CartonPage />);
+    expect(await screen.findByText('Plus aucun film ici.')).toBeTruthy();
+    expect(screen.getByText('Carton vide')).toBeTruthy();
+
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'c9' });
+    api.getCollection.mockRejectedValueOnce(
+      new films.FilmsError('Cette collection est introuvable.', 404),
+    );
+    await render(<CartonPage />);
+    expect(await screen.findByText('Cette collection est introuvable.')).toBeTruthy();
+    api.getCollection.mockResolvedValueOnce({ collection: { id: 'c9', name: 'Vide' }, films: [] });
+    await press('Réessayer');
+    expect(
+      await screen.findByText('Carton vide : range des films depuis leur fiche.'),
+    ).toBeTruthy();
+    await press('Fermer');
+    expect(router.back).toHaveBeenCalled();
   });
 });
