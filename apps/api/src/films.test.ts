@@ -4,7 +4,13 @@ import { createDb, eq, schema, type Database } from '@spinema/db';
 import { createAuth } from './auth';
 import { FILM_FRESH_MS, createFilmCache, pickTrailer, toRow } from './films';
 import { buildServer, type ServerDeps } from './server';
-import { TmdbUnavailable, movieSchema, type Tmdb, type TmdbMovie } from './tmdb';
+import {
+  TmdbUnavailable,
+  movieSchema,
+  type DiscoverOptions,
+  type Tmdb,
+  type TmdbMovie,
+} from './tmdb';
 
 // Film routes against a real PostgreSQL, with a fake TMDB.
 let container: StartedPostgreSqlContainer;
@@ -45,7 +51,17 @@ const catalogue = new Map<number, TmdbMovie>([
 
 let down = false;
 const calls = { search: 0, movie: 0 };
+let lastDiscover: DiscoverOptions | null = null;
 const tmdb: Tmdb = {
+  async trending(page) {
+    if (down) throw new TmdbUnavailable('down');
+    return { page, totalPages: 2, ids: [2, 1] };
+  },
+  async discover(options) {
+    lastDiscover = options;
+    if (down) throw new TmdbUnavailable('down');
+    return { page: options.page, totalPages: 500, ids: [1, 2, 3, 4] };
+  },
   async search(query) {
     calls.search += 1;
     if (down) throw new TmdbUnavailable('down');
@@ -278,6 +294,65 @@ describe('search and film page', () => {
     });
     expect(other.statusCode).toBe(503);
     await noKey.close();
+  });
+});
+
+describe('discover', () => {
+  const ids = (res: { json: () => { results: { tmdbId: number }[] } }) =>
+    res.json().results.map((f) => f.tmdbId);
+
+  it('needs a session and a real shelf', async () => {
+    expect((await get('/films/discover')).statusCode).toBe(401);
+    const cookie = await person();
+    for (const query of ['list=nope', 'genre=1', 'genre=x', 'decade=1960', 'page=0', 'page=501'])
+      expect((await get(`/films/discover?${query}`, cookie)).statusCode).toBe(400);
+  });
+
+  it('gives this week’s trends', async () => {
+    const cookie = await person();
+    const res = await get('/films/discover?list=tendances&page=2', cookie);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ page: 2, totalPages: 2 });
+    expect(ids(res)).toEqual([2, 1]);
+  });
+
+  it('sorts by popularity or rating, by genre and decade', async () => {
+    const cookie = await person(30);
+    const res = await get('/films/discover', cookie);
+    expect(ids(res)).toEqual([1, 2, 3, 4]);
+    expect(lastDiscover).toEqual({
+      page: 1,
+      sort: 'popular',
+      genre: undefined,
+      fromYear: undefined,
+      toYear: undefined,
+      maxCertification: undefined,
+    });
+    await get('/films/discover?list=mieux-notes&genre=27&decade=1990&page=3', cookie);
+    expect(lastDiscover).toMatchObject({
+      page: 3,
+      sort: 'top',
+      genre: 27,
+      fromYear: 1990,
+      toYear: 1999,
+    });
+    await get('/films/discover?decade=avant-1970', cookie);
+    expect(lastDiscover).toMatchObject({ fromYear: null, toYear: 1969 });
+  });
+
+  it('keeps a minor away from what is above their age, at TMDB and here', async () => {
+    const cookie = await person(15);
+    const res = await get('/films/discover', cookie);
+    expect(lastDiscover?.maxCertification).toBe('12');
+    expect(ids(res)).toEqual([1]);
+    expect(ids(await get('/films/discover?list=tendances', cookie))).toEqual([1]);
+  });
+
+  it('answers 503 when TMDB is down', async () => {
+    const cookie = await person();
+    down = true;
+    expect((await get('/films/discover?list=tendances', cookie)).statusCode).toBe(503);
+    down = false;
   });
 });
 

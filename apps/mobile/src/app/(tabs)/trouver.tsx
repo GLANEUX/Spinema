@@ -1,24 +1,77 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { theme, type FilmSummary } from '@spinema/shared';
+import {
+  DECADES,
+  GENRES,
+  theme,
+  type DecadeKey,
+  type DiscoverList,
+  type FilmSearch,
+  type FilmSummary,
+} from '@spinema/shared';
 import { Jaquette } from '../../components/Jaquette';
 import { Note } from '../../components/Memo';
+import { Sorter } from '../../components/Sorter';
 import { TabScreen } from '../../components/TabScreen';
-import { addToMyList, getMyList, messageOf, searchFilms } from '../../lib/films';
+import {
+  addToMyList,
+  discoverFilms,
+  getMyList,
+  messageOf,
+  searchFilms,
+  type Shelf,
+} from '../../lib/films';
 
 /** Pause in typing before searching. */
 const SEARCH_DELAY = 400;
 
-type Status = 'idle' | 'loading' | 'done' | 'error';
+type Status = 'loading' | 'done' | 'error';
 
-/** « Trouver » (mockup, discover): search TMDB through the API, add to my « À voir ». */
+const LISTS: readonly (readonly [DiscoverList, string])[] = [
+  ['tendances', 'Tendances'],
+  ['populaires', 'Populaires'],
+  ['mieux-notes', 'Mieux notés'],
+];
+const ALL = 'tous';
+// Alphabetical, without TV films: this is a cinema.
+const GENRE_KEYS: readonly (readonly [string, string])[] = [
+  [ALL, 'tous les genres'],
+  ...Object.entries(GENRES)
+    .filter(([id]) => id !== '10770')
+    .sort((a, b) => a[1].localeCompare(b[1], 'fr'))
+    .map(([id, name]) => [id, name.toLowerCase()] as const),
+];
+const DECADE_KEYS: readonly (readonly [string, string])[] = [
+  [ALL, 'toutes les époques'],
+  ...DECADES.map((d) => [d.key, d.label] as const),
+];
+const START: Shelf = { list: 'tendances', genre: null, decade: null };
+
+/** What the crate shows when nothing is typed. */
+function shelfCaption(shelf: Shelf): string {
+  if (shelf.list === 'tendances') return 'Les tendances de la semaine';
+  const decade = DECADES.find((d) => d.key === shelf.decade);
+  return [
+    shelf.list === 'populaires' ? 'Les plus populaires' : 'Les mieux notés',
+    shelf.genre !== null ? `en ${(GENRES[shelf.genre] as string).toLowerCase()}` : null,
+    decade ? `des ${decade.label}`.replace('des avant', 'd’avant') : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/**
+ * « Trouver » (mockup, discover): with nothing typed, a crate of trends or of the catalogue by
+ * genre and decade; with a title, a TMDB search. Both scroll forever; add to my « À voir ».
+ */
 export default function Find() {
   const [query, setQuery] = useState('');
+  const [shelf, setShelf] = useState<Shelf>(START);
   const [films, setFilms] = useState<FilmSummary[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
-  const [status, setStatus] = useState<Status>('idle');
+  const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState<string | null>(null);
   const [mine, setMine] = useState<Set<number>>(new Set());
   const [more, setMore] = useState(false);
@@ -35,12 +88,14 @@ export default function Find() {
     }, []),
   );
 
-  const load = useCallback(async (q: string, p: number) => {
+  const load = useCallback(async (q: string, current: Shelf, p: number) => {
     request.current?.abort();
     const ctrl = new AbortController();
     request.current = ctrl;
     try {
-      const found = await searchFilms(q, p, ctrl.signal);
+      const found: FilmSearch = q
+        ? await searchFilms(q, p, ctrl.signal)
+        : await discoverFilms(current, p, ctrl.signal);
       if (ctrl.signal.aborted) return;
       setFilms((before) => (p === 1 ? found.results : [...before, ...found.results]));
       setPage(found.page);
@@ -55,24 +110,30 @@ export default function Find() {
     }
   }, []);
 
+  const typed = query.trim();
   useEffect(() => {
-    const q = query.trim();
     request.current?.abort();
     setError(null);
-    if (!q) {
-      setFilms([]);
-      setStatus('idle');
-      return;
-    }
+    setFilms([]);
     setStatus('loading');
-    const timer = setTimeout(() => void load(q, 1), SEARCH_DELAY);
+    // The crate opens at once; a search waits for a pause in typing.
+    const timer = setTimeout(() => void load(typed, shelf, 1), typed ? SEARCH_DELAY : 0);
     return () => clearTimeout(timer);
-  }, [query, load]);
+  }, [typed, shelf, load]);
 
   function nextPage() {
     if (status !== 'done' || more || page >= totalPages) return;
     setMore(true);
-    void load(query.trim(), page + 1);
+    void load(typed, shelf, page + 1);
+  }
+
+  function changeList(list: DiscoverList) {
+    // Trends cannot be narrowed: TMDB gives them as they are.
+    setShelf((s) => (list === 'tendances' ? START : { ...s, list }));
+  }
+
+  function narrow(patch: Partial<Shelf>) {
+    setShelf((s) => ({ ...s, list: s.list === 'tendances' ? 'populaires' : s.list, ...patch }));
   }
 
   async function add(film: FilmSummary) {
@@ -95,8 +156,28 @@ export default function Find() {
       : status === 'done'
         ? films.length === 0
           ? 'Aucun film trouvé.'
-          : `${films.length}${page < totalPages ? '+' : ''} trouvé${films.length > 1 ? 's' : ''}`
+          : typed
+            ? `${films.length}${page < totalPages ? '+' : ''} trouvé${films.length > 1 ? 's' : ''}`
+            : shelfCaption(shelf)
         : null;
+
+  const shelves = typed ? null : (
+    <View style={styles.shelves}>
+      <Sorter label="Quel bac" options={LISTS} value={shelf.list} onChange={changeList} />
+      <Sorter
+        label="Genre"
+        options={GENRE_KEYS}
+        value={shelf.genre === null ? ALL : String(shelf.genre)}
+        onChange={(key) => narrow({ genre: key === ALL ? null : Number(key) })}
+      />
+      <Sorter
+        label="Époque"
+        options={DECADE_KEYS}
+        value={shelf.decade ?? ALL}
+        onChange={(key) => narrow({ decade: key === ALL ? null : (key as DecadeKey) })}
+      />
+    </View>
+  );
 
   return (
     <TabScreen
@@ -120,7 +201,6 @@ export default function Find() {
           <Note tone="error">{error}</Note>
         </View>
       ) : null}
-      {caption ? <Text style={styles.caption}>{caption}</Text> : null}
       <FlatList
         testID="results"
         data={films}
@@ -132,12 +212,14 @@ export default function Find() {
         columnWrapperStyle={styles.row}
         onEndReached={nextPage}
         onEndReachedThreshold={0.6}
-        ListEmptyComponent={
-          status === 'idle' ? (
-            <Text style={styles.hint}>
-              Un titre, même approximatif, suffit. Les films sortent en français quand ils existent.
-            </Text>
-          ) : undefined
+        ListHeaderComponent={
+          <>
+            {shelves}
+            {caption ? <Text style={styles.caption}>{caption}</Text> : null}
+          </>
+        }
+        ListFooterComponent={
+          more ? <Text style={styles.hint}>Je sors le bac suivant…</Text> : undefined
         }
         renderItem={({ item, index }) => {
           const added = mine.has(item.tmdbId);
@@ -182,9 +264,9 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '-1deg' }],
   },
   note: { paddingHorizontal: 16 },
+  shelves: { gap: 2, paddingBottom: 4, marginHorizontal: -12, paddingLeft: 12 },
   caption: {
-    paddingHorizontal: 16,
-    paddingBottom: 6,
+    paddingHorizontal: 4,
     fontFamily: theme.fonts.main,
     fontSize: 21,
     color: c.etiquette,
@@ -205,6 +287,7 @@ const styles = StyleSheet.create({
   addText: { fontFamily: theme.fonts.main, fontSize: 18, color: c.feutre },
   addedText: { color: '#CFE0D6' },
   hint: {
+    textAlign: 'center',
     paddingHorizontal: 4,
     fontFamily: theme.fonts.main,
     fontSize: 20,

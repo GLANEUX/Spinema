@@ -18,6 +18,7 @@ import {
   messageOf,
   removeFromMyList,
   searchFilms,
+  discoverFilms,
 } from '../films';
 
 jest.mock('../auth', () => ({ authClient: { getCookie: jest.fn(async () => 'session=abc') } }));
@@ -42,6 +43,18 @@ describe('films client', () => {
       }),
     );
     expect(authClient.getCookie).toHaveBeenCalled();
+  });
+
+  it('asks a crate of films, narrowed or not', async () => {
+    fetchMock.mockResolvedValue(answer(200, { page: 1, totalPages: 1, results: [] }));
+    await discoverFilms({ list: 'tendances', genre: null, decade: null }, 1);
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      'https://api.test/films/discover?list=tendances&page=1',
+    );
+    await discoverFilms({ list: 'mieux-notes', genre: 27, decade: 'avant-1970' }, 3);
+    expect(fetchMock.mock.calls[1]![0]).toBe(
+      'https://api.test/films/discover?list=mieux-notes&page=3&genre=27&decade=avant-1970',
+    );
   });
 
   it('reads films, my list, and adds or removes', async () => {

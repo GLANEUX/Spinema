@@ -37,6 +37,45 @@ describe('TMDB client', () => {
     expect(await tmdb.search('rien', 1)).toEqual({ page: 1, totalPages: 0, ids: [] });
   });
 
+  it('lists trends and discovers by sort, genre, years and French certification', async () => {
+    const fetch = vi.fn(async (_url: URL | RequestInfo) =>
+      json({ page: 1, total_pages: 900, results: [{ id: 5 }] }),
+    );
+    const tmdb = createTmdb({ token: 't', fetch: fetch as typeof globalThis.fetch });
+    expect(await tmdb.trending(1)).toEqual({ page: 1, totalPages: 500, ids: [5] });
+    expect(new URL(String(fetch.mock.calls[0]![0])).pathname).toBe('/3/trending/movie/week');
+
+    await tmdb.discover({ page: 2, sort: 'popular' });
+    let params = new URL(String(fetch.mock.calls[1]![0])).searchParams;
+    expect(params.get('sort_by')).toBe('popularity.desc');
+    expect(params.get('include_adult')).toBe('false');
+    expect(params.get('vote_count.gte')).toBeNull();
+    expect(params.get('with_genres')).toBeNull();
+    expect(params.get('certification_country')).toBeNull();
+
+    await tmdb.discover({
+      page: 1,
+      sort: 'top',
+      genre: 27,
+      fromYear: 1990,
+      toYear: 1999,
+      maxCertification: '12',
+    });
+    params = new URL(String(fetch.mock.calls[2]![0])).searchParams;
+    expect(params.get('sort_by')).toBe('vote_average.desc');
+    expect(params.get('vote_count.gte')).toBe('300');
+    expect(params.get('with_genres')).toBe('27');
+    expect(params.get('primary_release_date.gte')).toBe('1990-01-01');
+    expect(params.get('primary_release_date.lte')).toBe('1999-12-31');
+    expect(params.get('certification_country')).toBe('FR');
+    expect(params.get('certification.lte')).toBe('12');
+
+    await tmdb.discover({ page: 1, sort: 'popular', fromYear: null, toYear: 1969 });
+    params = new URL(String(fetch.mock.calls[3]![0])).searchParams;
+    expect(params.get('primary_release_date.gte')).toBeNull();
+    expect(params.get('primary_release_date.lte')).toBe('1969-12-31');
+  });
+
   it('says it is unavailable without a token, when down, or with a strange answer', async () => {
     await expect(createTmdb({}).search('x', 1)).rejects.toBeInstanceOf(TmdbUnavailable);
     const down = createTmdb({ token: 't', fetch: vi.fn().mockRejectedValue(new Error('offline')) });

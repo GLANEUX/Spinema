@@ -66,7 +66,9 @@
    - [x] API : films de la machine (« À voir » + cartons, avec durée, genres, vus) et « À l'affiche » (un film par espace, quitte l'affiche une fois vu)
    - [x] App : télé, magnéto et rouleau animé, télécommande (source, classification, durée max, genres, déjà vus), résultat, « À l'affiche », son et vibrations
    - [ ] Son coupé en mode silencieux : Android ne le permet pas simplement (le son suit le volume « média ») ; l'interrupteur « Son » de Moi reste la solution
-7. Salons
-8. Machine en salon (séances, vetos, temps réel)
+7. Salons — reporté à plus tard (décision du 15/12/2026), après la découverte
+8. Machine en salon (séances, vetos, temps réel) — reportée avec les salons
 9. Découverte
+   - [x] API : tendances de la semaine, films populaires ou mieux notés par genre et décennie (filtrés par l'âge chez TMDB et dans l'API)
+   - [x] App : bac de « Trouver » avec ses étiquettes (Tendances, Populaires, Mieux notés, genre, époque), défilement sans fin
 10. Finitions, sauvegardes hors serveur et v1.0
