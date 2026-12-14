@@ -6,7 +6,9 @@ import { Server as SocketServer } from 'socket.io';
 import type { Health } from '@spinema/shared';
 import type { Env } from './env';
 import { registerAccounts, type AccountsDeps } from './accounts';
+import { registerFilms } from './films';
 import { LIMITS, createMessageLimiter } from './limits';
+import { createTmdb, type Tmdb } from './tmdb';
 
 export const VERSION = '0.1.0';
 
@@ -16,6 +18,8 @@ export interface ServerDeps {
   pingDb: () => Promise<boolean>;
   /** Accounts (Better Auth + /me routes). Without it, the API and its socket stay anonymous. */
   accounts?: AccountsDeps;
+  /** TMDB client for the film routes; without it they answer 503. */
+  tmdb?: Tmdb;
 }
 
 /** Silent in tests, pretty in development, JSON lines in production. */
@@ -26,7 +30,7 @@ export function loggerOptions(env: ServerDeps['env']): FastifyServerOptions['log
   return { level: env.LOG_LEVEL };
 }
 
-export async function buildServer({ env, pingDb, accounts }: ServerDeps) {
+export async function buildServer({ env, pingDb, accounts, tmdb }: ServerDeps) {
   const app = Fastify({
     logger: loggerOptions(env),
     bodyLimit: LIMITS.bodyBytes,
@@ -83,7 +87,10 @@ export async function buildServer({ env, pingDb, accounts }: ServerDeps) {
     },
   );
 
-  if (accounts) await registerAccounts(app, accounts);
+  if (accounts) {
+    await registerAccounts(app, accounts);
+    await registerFilms(app, { ...accounts, tmdb: tmdb ?? createTmdb({}) });
+  }
 
   // Real-time channel for live draws (PLAN.md §6). Rooms and events arrive in step 8.
   const io = new SocketServer(app.server, {

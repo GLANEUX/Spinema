@@ -1,0 +1,125 @@
+/**
+ * Films (PLAN.md §1 « Âge et classification », §5 « movies »): what the API sends to the app,
+ * and the age rules applied everywhere (search, film page, lists, machine).
+ */
+
+import { CERTIFICATION_MIN_AGE, type Certification } from './draw';
+
+/** An unrated film is only shown to adults: the careful choice of PLAN.md. */
+export const UNRATED_MIN_AGE = 18;
+
+/** True when someone of `age` may see a film with this certification (null = not rated). */
+export function canSee(certification: Certification | null, age: number): boolean {
+  return age >= (certification ? CERTIFICATION_MIN_AGE[certification] : UNRATED_MIN_AGE);
+}
+
+const FRENCH: Record<string, Certification> = {
+  U: 'TP',
+  TP: 'TP',
+  '10': '10',
+  '12': '12',
+  '16': '16',
+  '18': '18',
+};
+// US ratings converted to the nearest French visa, used when TMDB has no French one.
+const AMERICAN: Record<string, Certification> = {
+  G: 'TP',
+  PG: '10',
+  'PG-13': '12',
+  R: '16',
+  'NC-17': '18',
+};
+
+/** TMDB `release_dates`: one entry per country, each with its releases. */
+export interface TmdbReleaseDates {
+  iso_3166_1: string;
+  release_dates: { certification: string }[];
+}
+
+function firstOf(
+  countries: TmdbReleaseDates[],
+  country: string,
+  table: Record<string, Certification>,
+): Certification | null {
+  const releases = countries.find((c) => c.iso_3166_1 === country)?.release_dates ?? [];
+  for (const { certification } of releases) {
+    const found = table[certification.trim().replace(/^-/, '').toUpperCase()];
+    if (found) return found;
+  }
+  return null;
+}
+
+/** The French certification of a film: France first, then the US one converted, else null. */
+export function frenchCertification(countries: TmdbReleaseDates[]): Certification | null {
+  return firstOf(countries, 'FR', FRENCH) ?? firstOf(countries, 'US', AMERICAN);
+}
+
+/** TMDB movie genres, in French (stable ids: https://developer.themoviedb.org/reference/genre-movie-list). */
+export const GENRES: Record<number, string> = {
+  28: 'Action',
+  12: 'Aventure',
+  16: 'Animation',
+  35: 'Comédie',
+  80: 'Crime',
+  99: 'Documentaire',
+  18: 'Drame',
+  10751: 'Familial',
+  14: 'Fantastique',
+  36: 'Histoire',
+  27: 'Horreur',
+  10402: 'Musique',
+  9648: 'Mystère',
+  10749: 'Romance',
+  878: 'Science-fiction',
+  10770: 'Téléfilm',
+  53: 'Thriller',
+  10752: 'Guerre',
+  37: 'Western',
+};
+
+/** Names of known genres, unknown ids left out. */
+export const genreNames = (ids: number[]): string[] =>
+  ids.flatMap((id) => (GENRES[id] ? [GENRES[id]] : []));
+
+/** A film in a list: search results, « À voir ». */
+export interface FilmSummary {
+  tmdbId: number;
+  title: string;
+  originalTitle: string;
+  year: number | null;
+  posterPath: string | null;
+  certification: Certification | null;
+}
+
+export interface Person {
+  id: number;
+  name: string;
+}
+
+/** The whole film page. */
+export interface Film extends FilmSummary {
+  releaseDate: string | null;
+  backdropPath: string | null;
+  runtime: number | null;
+  genres: string[];
+  overview: string;
+  voteAverage: number | null;
+  originalLanguage: string | null;
+  countries: string[];
+  directors: Person[];
+  cast: (Person & { character: string })[];
+  /** YouTube video id of the trailer, French first. */
+  trailerYoutubeKey: string | null;
+  /** In the signed-in person's « À voir ». */
+  inMyList: boolean;
+}
+
+export interface FilmSearch {
+  page: number;
+  totalPages: number;
+  results: FilmSummary[];
+}
+
+/** Address of a TMDB image (posters: w342, backdrops: w780). */
+export const tmdbImage = (path: string, size: 'w185' | 'w342' | 'w780' | 'original' = 'w342') =>
+  `https://image.tmdb.org/t/p/${size}${path}`;

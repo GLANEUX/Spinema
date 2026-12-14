@@ -7,7 +7,13 @@ export const CERTIFICATIONS = ['TP', '10', '12', '16', '18'] as const;
 export type Certification = (typeof CERTIFICATIONS)[number];
 
 /** Minimum age for each French certification. `null` = not rated. */
-const MIN_AGE: Record<Certification, number> = { TP: 0, '10': 10, '12': 12, '16': 16, '18': 18 };
+export const CERTIFICATION_MIN_AGE: Record<Certification, number> = {
+  TP: 0,
+  '10': 10,
+  '12': 12,
+  '16': 16,
+  '18': 18,
+};
 
 export interface DrawFilm {
   tmdbId: number;
@@ -44,7 +50,7 @@ export function youngestAge(members: readonly DrawMember[]): number {
 
 /** Certifications a group may pick, given the youngest present member. */
 export function allowedCertifications(age: number): Certification[] {
-  return CERTIFICATIONS.filter((c) => age >= MIN_AGE[c]);
+  return CERTIFICATIONS.filter((c) => age >= CERTIFICATION_MIN_AGE[c]);
 }
 
 export function filterPool(

@@ -6,11 +6,14 @@
 import {
   bigint,
   boolean,
+  date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -144,5 +147,78 @@ export const block = pgTable(
   (table) => [
     primaryKey({ columns: [table.blockerId, table.blockedId] }),
     index('block_blocked_idx').on(table.blockedId),
+  ],
+);
+
+// --- Films (step 4) ---
+
+export const certification = pgEnum('certification', ['TP', '10', '12', '16', '18']);
+
+/**
+ * TMDB cache: what the app shows of a film, refreshed when older than a week (apps/api/src/films.ts).
+ * Lists point here, so a listed film is always known.
+ */
+export const movie = pgTable('movie', {
+  tmdbId: integer('tmdb_id').primaryKey(),
+  title: text('title').notNull(),
+  originalTitle: text('original_title').notNull(),
+  releaseDate: date('release_date'),
+  year: integer('year'),
+  posterPath: text('poster_path'),
+  backdropPath: text('backdrop_path'),
+  runtime: integer('runtime'),
+  genres: integer('genres')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  overview: text('overview').notNull().default(''),
+  voteAverage: real('vote_average'),
+  originalLanguage: text('original_language'),
+  countries: text('countries')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  directors: jsonb('directors').$type<{ id: number; name: string }[]>().notNull().default([]),
+  cast: jsonb('cast')
+    .$type<{ id: number; name: string; character: string }[]>()
+    .notNull()
+    .default([]),
+  /** null = not rated: shown to adults only. */
+  certification: certification('certification'),
+  trailerYoutubeKey: text('trailer_youtube_key'),
+  refreshedAt: timestamp('refreshed_at').notNull(),
+});
+
+/** A film in a space's « À voir » (personal space: my list; salon: the shared list). */
+export const libraryItem = pgTable(
+  'library_item',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => space.id, { onDelete: 'cascade' }),
+    tmdbId: integer('tmdb_id')
+      .notNull()
+      .references(() => movie.tmdbId),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('library_item_space_film').on(table.spaceId, table.tmdbId)],
+);
+
+/** Who added a film to a list: the « ajouté par » badges of a salon. */
+export const libraryAdder = pgTable(
+  'library_adder',
+  {
+    libraryItemId: uuid('library_item_id')
+      .notNull()
+      .references(() => libraryItem.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    addedAt: timestamp('added_at').defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.libraryItemId, table.userId] }),
+    index('library_adder_user_idx').on(table.userId),
   ],
 );

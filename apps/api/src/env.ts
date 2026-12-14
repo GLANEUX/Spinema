@@ -41,6 +41,8 @@ const envSchema = z
     MAIL_FROM: z.string().default('Spinema <noreply@spinema.fr>'),
     /** Where replies go: the sender address has no mailbox. */
     MAIL_REPLY_TO: z.string().optional(),
+    /** TMDB read access token (themoviedb.org, Settings > API). Without it, films answer 503. */
+    TMDB_TOKEN: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && !env.BETTER_AUTH_SECRET) {
