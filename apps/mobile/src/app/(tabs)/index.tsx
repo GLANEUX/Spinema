@@ -4,6 +4,7 @@ import {
   Alert,
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -68,6 +69,7 @@ export default function Machine() {
   const [winner, setWinner] = useState<MachineFilm | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -133,10 +135,17 @@ export default function Machine() {
     }));
   }
 
+  async function refresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
   function stopped() {
     play('clunk', soundOn);
     buzz('stop');
     const film = (reel?.films[reel.winnerIndex] as MachineFilm | undefined) ?? null;
+    if (film) AccessibilityInfo.announceForAccessibility(`${film.title} est sorti de la machine.`);
     timer.current = setTimeout(
       () => {
         setSpinning(false);
@@ -215,13 +224,27 @@ export default function Machine() {
     : nowShowing
       ? '▶ PLAY'
       : `${String(pool.length).padStart(2, '0')} K7`;
+  // The LCD keeps its VCR words; TalkBack says them in French.
+  const lcdSpoken = spinning
+    ? 'rembobine'
+    : nowShowing
+      ? 'lecture'
+      : `${pool.length} cassette${pool.length > 1 ? 's' : ''}`;
   const idle = (pool.length ? pool : (setup?.films ?? [])).slice(0, IDLE_SPINES);
 
   return (
     <SafeAreaView style={styles.wall} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+      >
         <Logo size={18} />
-        {error ? <Note tone="error">{error}</Note> : null}
+        {error ? (
+          <>
+            <Note tone="error">{error}</Note>
+            <Key label="Réessayer" tone="dark" busy={refreshing} onPress={() => void refresh()} />
+          </>
+        ) : null}
         <Reel
           idle={idle}
           spin={reel}
@@ -240,14 +263,16 @@ export default function Machine() {
                   : spinning
                     ? 'Ça tourne…'
                     : setup === null
-                      ? undefined
+                      ? error
+                        ? undefined
+                        : 'Je charge la machine…'
                       : 'Rien à l’affiche.'
               }
               onPress={nowShowing ? () => openFilm(nowShowing.film.tmdbId) : undefined}
             />
             <View style={styles.vcr}>
               <View style={styles.slot} />
-              <Text style={styles.lcd} accessibilityLabel={`Magnéto : ${lcd}`}>
+              <Text style={styles.lcd} accessibilityLabel={`Magnéto : ${lcdSpoken}`}>
                 {lcd}
               </Text>
               {nowShowing && !spinning ? (
@@ -283,6 +308,11 @@ export default function Machine() {
         <Key
           label="▶ Piocher une cassette"
           disabled={spinning || pool.length < MIN_POOL_SIZE}
+          accessibilityHint={
+            setup !== null && pool.length < MIN_POOL_SIZE
+              ? `Il faut au moins ${MIN_POOL_SIZE} cassettes.`
+              : undefined
+          }
           onPress={pull}
         />
         {empty ? (
@@ -320,6 +350,9 @@ export default function Machine() {
         {winner ? (
           <SafeAreaView style={styles.watch}>
             <ScrollView contentContainerStyle={styles.watchContent}>
+              <Text style={styles.hand} accessibilityRole="header">
+                La machine a sorti…
+              </Text>
               <Tv film={winner} big onPress={() => openFilm(winner.tmdbId)} />
               <Text style={styles.hand}>Touche l’écran pour sa fiche.</Text>
               {actionError ? <Note tone="error">{actionError}</Note> : null}

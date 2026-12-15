@@ -153,8 +153,10 @@ export const DECADES = [
 export type DecadeKey = (typeof DECADES)[number]['key'];
 
 /** Address of a TMDB image (posters: w342, backdrops: w780). */
-export const tmdbImage = (path: string, size: 'w185' | 'w342' | 'w780' | 'original' = 'w342') =>
-  `https://image.tmdb.org/t/p/${size}${path}`;
+export const tmdbImage = (
+  path: string,
+  size: 'w185' | 'w342' | 'w500' | 'w780' | 'original' = 'w342',
+) => `https://image.tmdb.org/t/p/${size}${path}`;
 
 /** A film the machine may draw: what its filters need, and where it comes from. */
 export interface MachineFilm extends ShelfFilm {

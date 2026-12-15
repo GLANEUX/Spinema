@@ -25,7 +25,7 @@ export class FilmsError extends Error {
 }
 
 export const OFFLINE = 'Pas de réseau. Vérifie ta connexion et réessaie.';
-const UNKNOWN = 'Une erreur est survenue. Réessaie dans un instant.';
+export const UNKNOWN = 'Une erreur est survenue. Réessaie dans un instant.';
 
 /** Calls the Spinema API with the session cookie (expo-secure-store), never TMDB directly. */
 async function request<T>(
@@ -55,7 +55,11 @@ async function request<T>(
     message?: string;
     code?: string;
   } | null;
-  if (!res.ok) throw new FilmsError(answer?.message ?? UNKNOWN, res.status, answer?.code);
+  if (!res.ok) {
+    // Our own errors carry a code and a French message; Fastify's own (« Not Found »…) do not.
+    const ours = answer?.code && !answer.code.startsWith('FST_') && answer.message;
+    throw new FilmsError(ours || UNKNOWN, res.status, answer?.code);
+  }
   return answer as T;
 }
 

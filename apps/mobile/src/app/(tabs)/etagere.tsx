@@ -127,6 +127,13 @@ export default function ShelfScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
         {error ? <Note tone="error">{error}</Note> : null}
+        {shelf === null ? (
+          error ? (
+            <Key label="Réessayer" tone="dark" busy={refreshing} onPress={() => void refresh()} />
+          ) : (
+            <Text style={styles.small}>Je range l’étagère…</Text>
+          )
+        ) : null}
         {shelf !== null && shelf.films.length === 0 && shelf.seen.length === 0 ? (
           <Memo title="Ton étagère est vide">
             <Note>
@@ -139,7 +146,9 @@ export default function ShelfScreen() {
 
         {shelf !== null && count > 0 ? (
           <View style={styles.sorter}>
-            <Text style={styles.small}>Ranger par</Text>
+            <Text style={styles.small} importantForAccessibility="no">
+              Ranger par
+            </Text>
             <Sorter label="Ranger par" options={SORTS} value={sort} onChange={setSort} />
           </View>
         ) : null}
@@ -166,6 +175,9 @@ export default function ShelfScreen() {
           </>
         ) : (
           <View style={styles.grid} testID="categories">
+            {boxes.length === 0 ? (
+              <Text style={styles.small}>Aucun carton automatique pour ce tri.</Text>
+            ) : null}
             {boxes.map((box, i) => (
               <View key={box.key} style={styles.cell}>
                 <Carton

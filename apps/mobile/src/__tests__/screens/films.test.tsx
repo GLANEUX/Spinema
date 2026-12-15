@@ -93,7 +93,12 @@ const film = (extra: Partial<Film> = {}): Film => ({
   collectionIds: [],
   ...extra,
 });
-const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
+/** Any key: a button, or one of a choice (radio, checkbox, switch). */
+const keyNamed = (name: string | RegExp) =>
+  (['button', 'radio', 'checkbox', 'switch'] as const)
+    .map((role) => screen.queryByRole(role, { name }))
+    .find(Boolean) ?? screen.getByRole('button', { name });
+const press = (name: string | RegExp) => fireEvent.press(keyNamed(name));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -131,11 +136,33 @@ describe('Trouver', () => {
     await fireEvent(screen.getByTestId('results'), 'endReached');
     expect(api.searchFilms).toHaveBeenLastCalledWith('cor', 2, expect.anything());
     expect(screen.getByText('3 trouvés')).toBeTruthy();
-    await press('Film 3, 2001');
+    await press('Film 3, 2001, Tous publics');
     expect(router.push).toHaveBeenCalledWith('/film/3');
     await search('');
     expect(screen.queryByText('3 trouvés')).toBeNull();
     expect(screen.getByText('Les tendances de la semaine')).toBeTruthy();
+  });
+
+  it('tries the crate again, keeps it when a next page fails, and skips repeated films', async () => {
+    api.discoverFilms.mockRejectedValueOnce(
+      new films.FilmsError('Le catalogue ne répond pas.', 503),
+    );
+    await render(<Find />);
+    await act(() => jest.advanceTimersByTimeAsync(0));
+    expect(screen.getByText('Le catalogue ne répond pas.')).toBeTruthy();
+    api.discoverFilms
+      .mockResolvedValueOnce({ page: 1, totalPages: 3, results: [summary(1), summary(2)] })
+      .mockRejectedValueOnce(new films.FilmsError('Le catalogue ne répond pas.', 503))
+      .mockResolvedValueOnce({ page: 2, totalPages: 3, results: [summary(2), summary(3)] });
+    await press('Réessayer');
+    expect(screen.getByRole('button', { name: 'Ajouter Film 2' })).toBeTruthy();
+    await fireEvent(screen.getByTestId('results'), 'endReached');
+    expect(screen.getByText('Le bac suivant n’est pas venu.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ajouter Film 1' })).toBeTruthy();
+    await press('Réessayer');
+    expect(screen.queryByText('Le bac suivant n’est pas venu.')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Ajouter Film 2' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Ajouter Film 3' })).toBeTruthy();
   });
 
   it('opens on this week’s trends, then narrows by sort, genre and decade', async () => {
@@ -302,7 +329,7 @@ describe('Étagère', () => {
     expect(
       await screen.findByText('12 cassettes à voir · touche-en une pour sa fiche'),
     ).toBeTruthy();
-    await press('Film 5');
+    await press('Film 5, Tous publics');
     expect(router.push).toHaveBeenCalledWith('/film/5');
   });
 
@@ -328,9 +355,9 @@ describe('Étagère rangée', () => {
     await render(<Shelf />);
     expect(await screen.findByText('1 cassette à voir · touche-en une pour sa fiche')).toBeTruthy();
     expect(screen.getByText('Déjà vus · 1')).toBeTruthy();
-    await press('Film 2, vu');
+    await press('Film 2, Tous publics, vu');
     expect(router.push).toHaveBeenCalledWith('/film/2');
-    expect(screen.getByRole('button', { name: 'Film 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Film 1, Tous publics' })).toBeTruthy();
   });
 
   it('sorts the films to see in boxes by the chosen criterion', async () => {
@@ -351,7 +378,7 @@ describe('Étagère rangée', () => {
       params: { id: 'auto', key: 'genre:27' },
     });
     await press('étagère');
-    expect(screen.getByRole('button', { name: 'Film 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Film 1, Tous publics' })).toBeTruthy();
   });
 
   it('shows my boxes and makes a new one', async () => {
@@ -455,7 +482,7 @@ describe('Carton ouvert', () => {
     await render(<CartonPage />);
     expect(await screen.findByText('DVD')).toBeTruthy();
     expect(screen.getByText('2 cassettes · dont 1 vue')).toBeTruthy();
-    await press('Film 2, 2001, vu');
+    await press('Film 2, 2001, Tous publics, vu');
     expect(router.push).toHaveBeenCalledWith('/film/2');
 
     await fireEvent.press(screen.getByRole('link', { name: 'Renommer' }));

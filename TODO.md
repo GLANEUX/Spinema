@@ -24,7 +24,7 @@
 - [x] Tests de la base sur un vrai Postgres (Testcontainers)
 - [x] Scripts de sauvegarde quotidienne et de test de restauration (`infra/backup/`)
 - [x] Cron de sauvegarde sur le serveur (posé par `setup-staging-server.sh`)
-- [ ] Copier les sauvegardes du staging hors du serveur (rclone, rsync…)
+- [ ] Copier les sauvegardes hors du serveur, chiffrées : sur le PC (WSL) d'Océane, qui les récupère quand il est allumé (décision du 15/12/2026)
 - [x] Dependabot (npm, GitHub Actions, Docker) ; secrets scannés par GitGuardian
 
 ## Étape 2 : sécurité (en cours)
@@ -72,3 +72,6 @@
    - [x] API : tendances de la semaine, films populaires ou mieux notés par genre et décennie (filtrés par l'âge chez TMDB et dans l'API)
    - [x] App : bac de « Trouver » avec ses étiquettes (Tendances, Populaires, Mieux notés, genre, époque), défilement sans fin
 10. Finitions, sauvegardes hors serveur et v1.0
+   - [x] Finitions de l'app : réessayer après une erreur (Machine, Étagère, Trouver), textes de chargement, TalkBack (classification lue, rôles des touches, télécommande, résultat annoncé), zones de toucher, grandes polices, images plus légères
+   - [ ] Lenteurs à surveiller sur de longues listes : étagère et carton dans un ScrollView (passer en FlatList au-delà de quelques centaines de films), rechargement de la Machine à chaque retour sur l'onglet
+   - [ ] Relecture de sécurité complète avant la v1.0

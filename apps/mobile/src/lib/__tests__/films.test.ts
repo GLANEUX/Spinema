@@ -19,6 +19,7 @@ import {
   removeFromMyList,
   searchFilms,
   discoverFilms,
+  UNKNOWN,
 } from '../films';
 
 jest.mock('../auth', () => ({ authClient: { getCookie: jest.fn(async () => 'session=abc') } }));
@@ -55,6 +56,19 @@ describe('films client', () => {
     expect(fetchMock.mock.calls[1]![0]).toBe(
       'https://api.test/films/discover?list=mieux-notes&page=3&genre=27&decade=avant-1970',
     );
+  });
+
+  it('shows the API’s French messages, never the framework’s English ones', async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(404, { code: 'FILM_NOT_FOUND', message: 'Film inconnu.' }),
+    );
+    await expect(getFilm(1)).rejects.toMatchObject({ message: 'Film inconnu.' });
+    fetchMock.mockResolvedValueOnce(answer(404, { message: 'Route GET:/x not found' }));
+    await expect(getFilm(1)).rejects.toMatchObject({ message: UNKNOWN });
+    fetchMock.mockResolvedValueOnce(
+      answer(413, { code: 'FST_ERR_CTP_BODY_TOO_LARGE', message: 'Request body is too large' }),
+    );
+    await expect(getFilm(1)).rejects.toMatchObject({ message: UNKNOWN });
   });
 
   it('reads films, my list, and adds or removes', async () => {

@@ -11,9 +11,12 @@ import { attempt } from '../lib/authErrors';
 export default function CheckInbox() {
   const { email } = useLocalSearchParams<{ email?: string }>();
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const [sending, setSending] = useState(false);
 
   async function resend() {
-    if (!email) return;
+    if (!email || sending) return;
+    setSending(true);
+    setMessage(null);
     const error = await attempt(() =>
       authClient.sendVerificationEmail({ email, callbackURL: `${scheme}://connexion?verifie=1` }),
     );
@@ -22,6 +25,7 @@ export default function CheckInbox() {
         ? { text: error, ok: false }
         : { text: 'C’est reparti, regarde ta boîte mail.', ok: true },
     );
+    setSending(false);
   }
 
   return (
@@ -33,7 +37,12 @@ export default function CheckInbox() {
         </Note>
         <Note>Rien reçu ? Regarde dans les indésirables.</Note>
         {message && <Note tone={message.ok ? 'ok' : 'error'}>{message.text}</Note>}
-        {email && <TextLink label="Renvoyer l’e-mail" onPress={() => void resend()} />}
+        {email && (
+          <TextLink
+            label={sending ? 'Envoi en cours…' : 'Renvoyer l’e-mail'}
+            onPress={() => void resend()}
+          />
+        )}
       </Memo>
       <Key label="Aller à la connexion" onPress={() => router.replace('/connexion')} />
     </Wall>

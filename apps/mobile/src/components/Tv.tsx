@@ -25,7 +25,7 @@ export function Tv({
       {film ? (
         film.posterPath ? (
           <Image
-            source={{ uri: tmdbImage(film.posterPath, big ? 'w780' : 'w342') }}
+            source={{ uri: tmdbImage(film.posterPath, big ? 'w500' : 'w342') }}
             style={StyleSheet.absoluteFill}
             resizeMode="cover"
             accessibilityIgnoresInvertColors
@@ -59,7 +59,7 @@ export function Tv({
       ) : (
         screen
       )}
-      <View style={styles.chin}>
+      <View style={styles.chin} importantForAccessibility="no-hide-descendants">
         <Text style={styles.brand}>SPINEMA</Text>
         <View style={styles.power} />
       </View>

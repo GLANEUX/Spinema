@@ -50,7 +50,12 @@ const film = (tmdbId: number, extra: Partial<MachineFilm> = {}): MachineFilm => 
   ...extra,
 });
 const showing = (f: MachineFilm): NowShowing => ({ film: f, acceptedAt: '2026-12-14T20:00:00Z' });
-const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
+/** Any key: a button, or one of a choice (radio, checkbox, switch). */
+const keyNamed = (name: string | RegExp) =>
+  (['button', 'radio', 'checkbox', 'switch'] as const)
+    .map((role) => screen.queryByRole(role, { name }))
+    .find(Boolean) ?? screen.getByRole('button', { name });
+const press = (name: string | RegExp) => fireEvent.press(keyNamed(name));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -181,9 +186,9 @@ describe('Machine', () => {
     await screen.findByText('02 K7');
     await press('Télécommande : réglages de la machine');
     expect(screen.getByText('02 K7 dans la machine')).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: '-16, bloqué par ton âge' }).props.accessibilityState,
-    ).toMatchObject({ disabled: true });
+    expect(keyNamed('-16, bloqué par ton âge').props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
     await press('1 h 30');
     expect(screen.getByText('01 K7 dans la machine')).toBeTruthy();
     expect(settings.saveMachineSettings).toHaveBeenLastCalledWith(
@@ -216,9 +221,20 @@ describe('Machine', () => {
     expect(await screen.findByText('02 K7')).toBeTruthy();
   });
 
-  it('says when the machine cannot load', async () => {
+  it('says when the machine cannot load, and tries again', async () => {
     api.getMachine.mockRejectedValue(new films.FilmsError(films.OFFLINE, 0));
     await render(<Machine />);
     expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
+    api.getMachine.mockResolvedValue({ age: 30, films: [film(1), film(2)] });
+    await press('Réessayer');
+    expect(await screen.findByText('02 K7')).toBeTruthy();
+    expect(screen.queryByText(films.OFFLINE)).toBeNull();
+  });
+
+  it('says it is loading, and reads the VCR in French', async () => {
+    api.getMachine.mockReturnValue(new Promise(() => {}));
+    await render(<Machine />);
+    expect(screen.getByText('Je charge la machine…')).toBeTruthy();
+    expect(screen.getByLabelText('Magnéto : 0 cassette')).toBeTruthy();
   });
 });
