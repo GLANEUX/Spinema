@@ -122,6 +122,13 @@ export function authOptions({ db, env, mailer, templates, rateLimit = true }: Au
         if (ctx.path === '/sign-up/email' && !ctx.body?.username) {
           throw badRequest('USERNAME_REQUIRED', 'Choisis un pseudo.');
         }
+        // The age decides which films someone sees: the birth date is only given at sign-up.
+        if (ctx.path === '/update-user' && ctx.body && 'birthDate' in ctx.body) {
+          throw badRequest(
+            'BIRTH_DATE_LOCKED',
+            'La date de naissance ne se change pas. Écris à contact@spinema.fr en cas d’erreur.',
+          );
+        }
         if (ctx.path === '/delete-user' && !ctx.body?.password) {
           throw badRequest(
             'PASSWORD_REQUIRED',
