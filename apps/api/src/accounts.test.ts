@@ -421,3 +421,21 @@ describe('socket', () => {
     client.close();
   });
 });
+
+describe('birth date', () => {
+  it('is set at sign-up and never changed afterwards', async () => {
+    const minor = await signedUpUser({ birthDate: '2010-01-01' });
+    for (const birthDate of ['1990-01-01', 'nonsense']) {
+      const res = await post(app, '/api/auth/update-user', { birthDate }, minor.cookie);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().code).toBe('BIRTH_DATE_LOCKED');
+    }
+    const me = await app.inject({ method: 'GET', url: '/me', headers: { cookie: minor.cookie } });
+    expect(me.statusCode).toBe(200);
+    expect(me.json().age).toBeLessThan(18);
+    // The rest of the profile still changes.
+    expect(
+      (await post(app, '/api/auth/update-user', { name: 'Lou' }, minor.cookie)).statusCode,
+    ).toBe(200);
+  });
+});

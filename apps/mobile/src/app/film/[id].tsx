@@ -245,7 +245,9 @@ function Content({ film }: { film: Film }) {
             accessibilityLabel="Voir la bande-annonce"
             accessibilityHint="S’ouvre dans YouTube"
             onPress={() =>
-              void Linking.openURL(`https://www.youtube.com/watch?v=${film.trailerYoutubeKey}`)
+              void Linking.openURL(
+                `https://www.youtube.com/watch?v=${encodeURIComponent(film.trailerYoutubeKey ?? '')}`,
+              )
             }
             style={[styles.frame, styles.trailer]}
           >

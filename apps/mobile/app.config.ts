@@ -15,6 +15,13 @@ const VARIANTS: Record<Variant, { name: string; package: string }> = {
   production: { name: 'Spinema', package: 'fr.spinema.app' },
 };
 
+// A real build talks to a real server, over HTTPS: never the emulator fallback of lib/api.ts.
+// (For a preview or production build, set API_URL_PREVIEW / API_URL_PRODUCTION in GitHub.)
+const apiUrl = process.env.EXPO_PUBLIC_API_URL;
+if (variant !== 'development' && !apiUrl?.startsWith('https://')) {
+  throw new Error(`EXPO_PUBLIC_API_URL must be an https:// address for the ${variant} build`);
+}
+
 /** Version shown to users; bump it before tagging a release. */
 const version = '0.1.0';
 /** Must increase with every build installed on a phone (CI passes the run number). */

@@ -43,7 +43,7 @@
 
 ## Améliorations connues
 
-- `pnpm audit` : il reste `deepmerge` (alerte faible, aucun correctif publié), via Testing Library. Les autres sont corrigées par des `overrides` dans `pnpm-workspace.yaml` (node-forge, esbuild de drizzle-kit, glob, minimatch) : les retirer quand les paquets qui les tirent se mettent à jour.
+- `pnpm audit` : il reste une alerte moyenne sur `glob` 7, utilisé seulement par la couverture de Jest (aucun correctif dans cette version). Les autres sont corrigées par des `overrides` dans `pnpm-workspace.yaml` (node-forge, esbuild de drizzle-kit, glob, minimatch, ws) : les retirer quand les paquets qui les tirent se mettent à jour.
 - PostgreSQL 17 : la 18 est sortie, mais le passage demande de migrer les données (`pg_dump` puis restauration). À faire avant la prod, pas pressé.
 - `gradle/actions` reste en v5 : la v6 met son cache sous une licence commerciale (Dependabot l'ignore).
 
