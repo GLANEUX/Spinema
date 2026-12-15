@@ -42,10 +42,18 @@ export function Carton({
           <View style={styles.tape} />
         </>
       )}
-      <Text style={fresh ? styles.freshLabel : styles.label} numberOfLines={2}>
+      <Text
+        style={fresh ? styles.freshLabel : styles.label}
+        numberOfLines={2}
+        maxFontSizeMultiplier={1.4}
+      >
         {label}
       </Text>
-      {fresh ? null : <Text style={styles.count}>{count}</Text>}
+      {fresh ? null : (
+        <Text style={styles.count} maxFontSizeMultiplier={1.4}>
+          {count}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -53,7 +61,7 @@ export function Carton({
 const c = theme.colors;
 const styles = StyleSheet.create({
   box: {
-    height: 92,
+    minHeight: 92,
     borderRadius: 3,
     alignItems: 'center',
     justifyContent: 'center',

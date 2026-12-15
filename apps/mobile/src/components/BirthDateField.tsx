@@ -102,7 +102,7 @@ export function BirthDateField({
           <TextInput
             key={part}
             ref={refs[part]}
-            accessibilityLabel={NAME[part]}
+            accessibilityLabel={`Date de naissance, ${NAME[part].toLowerCase()}`}
             accessibilityHint={error}
             value={value[part]}
             onChangeText={(text) => type(part, text)}

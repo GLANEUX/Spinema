@@ -11,6 +11,7 @@ import {
   type FilmSummary,
 } from '@spinema/shared';
 import { Jaquette } from '../../components/Jaquette';
+import { Key } from '../../components/Key';
 import { Note } from '../../components/Memo';
 import { Sorter } from '../../components/Sorter';
 import { TabScreen } from '../../components/TabScreen';
@@ -75,6 +76,9 @@ export default function Find() {
   const [error, setError] = useState<string | null>(null);
   const [mine, setMine] = useState<Set<number>>(new Set());
   const [more, setMore] = useState(false);
+  /** The next page failed: the crate stays, with a key to try again. */
+  const [moreFailed, setMoreFailed] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
 
   // What is already on my shelf, again each time the tab comes back.
@@ -97,14 +101,23 @@ export default function Find() {
         ? await searchFilms(q, p, ctrl.signal)
         : await discoverFilms(current, p, ctrl.signal);
       if (ctrl.signal.aborted) return;
-      setFilms((before) => (p === 1 ? found.results : [...before, ...found.results]));
+      setFilms((before) => {
+        if (p === 1) return found.results;
+        // TMDB pages can overlap when its order moves between two pages.
+        const seen = new Set(before.map((f) => f.tmdbId));
+        return [...before, ...found.results.filter((f) => !seen.has(f.tmdbId))];
+      });
+      setMoreFailed(false);
       setPage(found.page);
       setTotalPages(found.totalPages);
       setStatus('done');
     } catch (e) {
       if (ctrl.signal.aborted) return;
-      setError(messageOf(e));
-      setStatus('error');
+      if (p > 1) setMoreFailed(true);
+      else {
+        setError(messageOf(e));
+        setStatus('error');
+      }
     } finally {
       if (!ctrl.signal.aborted) setMore(false);
     }
@@ -114,6 +127,7 @@ export default function Find() {
   useEffect(() => {
     request.current?.abort();
     setError(null);
+    setMoreFailed(false);
     setFilms([]);
     setStatus('loading');
     // The crate opens at once; a search waits for a pause in typing.
@@ -121,8 +135,18 @@ export default function Find() {
     return () => clearTimeout(timer);
   }, [typed, shelf, load]);
 
+  // Leaving the screen for good: no answer should land on it afterwards.
+  useEffect(() => () => request.current?.abort(), []);
+
+  function retry() {
+    setError(null);
+    setStatus('loading');
+    void load(typed, shelf, 1);
+  }
+
   function nextPage() {
     if (status !== 'done' || more || page >= totalPages) return;
+    setMoreFailed(false);
     setMore(true);
     void load(typed, shelf, page + 1);
   }
@@ -138,6 +162,7 @@ export default function Find() {
 
   async function add(film: FilmSummary) {
     setMine((m) => new Set(m).add(film.tmdbId));
+    setAddError(null);
     try {
       await addToMyList(film.tmdbId);
     } catch (e) {
@@ -146,7 +171,7 @@ export default function Find() {
         next.delete(film.tmdbId);
         return next;
       });
-      setError(messageOf(e));
+      setAddError(messageOf(e));
     }
   }
 
@@ -196,9 +221,10 @@ export default function Find() {
           style={styles.search}
         />
       </View>
-      {error ? (
+      {error || addError ? (
         <View style={styles.note}>
-          <Note tone="error">{error}</Note>
+          <Note tone="error">{error ?? addError}</Note>
+          {error ? <Key label="Réessayer" tone="dark" onPress={retry} /> : null}
         </View>
       ) : null}
       <FlatList
@@ -219,7 +245,14 @@ export default function Find() {
           </>
         }
         ListFooterComponent={
-          more ? <Text style={styles.hint}>Je sors le bac suivant…</Text> : undefined
+          more ? (
+            <Text style={styles.hint}>Je sors le bac suivant…</Text>
+          ) : moreFailed ? (
+            <View style={styles.footer}>
+              <Text style={styles.hint}>Le bac suivant n’est pas venu.</Text>
+              <Key label="Réessayer" tone="dark" onPress={nextPage} />
+            </View>
+          ) : undefined
         }
         renderItem={({ item, index }) => {
           const added = mine.has(item.tmdbId);
@@ -263,7 +296,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     transform: [{ rotate: '-1deg' }],
   },
-  note: { paddingHorizontal: 16 },
+  note: { paddingHorizontal: 16, gap: 8, paddingBottom: 8 },
+  footer: { gap: 8, paddingTop: 8 },
   shelves: { gap: 2, paddingBottom: 4, marginHorizontal: -12, paddingLeft: 12 },
   caption: {
     paddingHorizontal: 4,
@@ -275,7 +309,7 @@ const styles = StyleSheet.create({
   row: { gap: 10 },
   item: { flex: 1 / 3, gap: 8 },
   add: {
-    minHeight: 40,
+    minHeight: theme.touche.zoneMin,
     borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',

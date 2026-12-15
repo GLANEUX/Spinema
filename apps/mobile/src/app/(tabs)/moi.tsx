@@ -51,7 +51,11 @@ export default function Me() {
       <View
         style={styles.card}
         accessible
-        accessibilityLabel={`Carte de membre de ${user?.displayUsername ?? user?.username ?? ''}`}
+        accessibilityLabel={
+          user
+            ? `Carte de membre de ${user.displayUsername ?? user.username}, ${user.email}`
+            : 'Carte de membre'
+        }
       >
         <Text style={styles.name}>{user?.displayUsername ?? user?.username ?? '…'}</Text>
         <Text style={styles.email}>{user?.email}</Text>
@@ -102,7 +106,14 @@ export default function Me() {
         <View style={styles.account}>
           {error && <Note tone="error">{error}</Note>}
           <Key label="Se déconnecter" tone="dark" onPress={() => void signOut()} busy={busy} />
-          <Key label="Supprimer mon compte" tone="red" onPress={() => setDeleting(true)} />
+          <Key
+            label="Supprimer mon compte"
+            tone="red"
+            onPress={() => {
+              setError(null);
+              setDeleting(true);
+            }}
+          />
         </View>
       )}
 

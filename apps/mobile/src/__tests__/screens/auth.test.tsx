@@ -95,9 +95,9 @@ describe('Inscription', () => {
   async function fill(day: string) {
     await type('E-mail', 'lou@example.fr');
     await type('Pseudo', 'Lou_42');
-    await type('Jour', day);
-    await type('Mois', '3');
-    await type('Année', '2000');
+    await type('Date de naissance, jour', day);
+    await type('Date de naissance, mois', '3');
+    await type('Date de naissance, année', '2000');
     await type('Mot de passe', 'une phrase assez longue');
   }
 
@@ -105,9 +105,9 @@ describe('Inscription', () => {
     await render(<SignUp />);
     await type('E-mail', 'nope');
     await type('Pseudo', 'a');
-    await type('Jour', '1');
-    await type('Mois', '1');
-    await type('Année', String(new Date().getFullYear() - 10));
+    await type('Date de naissance, jour', '1');
+    await type('Date de naissance, mois', '1');
+    await type('Date de naissance, année', String(new Date().getFullYear() - 10));
     await type('Mot de passe', 'court');
     await press('Créer mon compte');
     expect(screen.getByText('Cette adresse e-mail ne semble pas valide.')).toBeTruthy();
@@ -209,17 +209,17 @@ describe('Inscription, pendant la saisie', () => {
 
   it('fills the three birth date boxes from one typed or pasted date', async () => {
     await render(<SignUp />);
-    await type('Jour', '05032002');
-    expect(screen.getByLabelText('Jour').props.value).toBe('05');
-    expect(screen.getByLabelText('Mois').props.value).toBe('03');
-    expect(screen.getByLabelText('Année').props.value).toBe('2002');
-    await type('Jour', '7');
-    expect(screen.getByLabelText('Jour').props.value).toBe('07');
-    await type('Mois', '0412');
-    expect(screen.getByLabelText('Mois').props.value).toBe('04');
-    expect(screen.getByLabelText('Année').props.value).toBe('12');
-    await type('Jour', '1/2/2003');
-    expect(screen.getByLabelText('Année').props.value).toBe('2003');
+    await type('Date de naissance, jour', '05032002');
+    expect(screen.getByLabelText('Date de naissance, jour').props.value).toBe('05');
+    expect(screen.getByLabelText('Date de naissance, mois').props.value).toBe('03');
+    expect(screen.getByLabelText('Date de naissance, année').props.value).toBe('2002');
+    await type('Date de naissance, jour', '7');
+    expect(screen.getByLabelText('Date de naissance, jour').props.value).toBe('07');
+    await type('Date de naissance, mois', '0412');
+    expect(screen.getByLabelText('Date de naissance, mois').props.value).toBe('04');
+    expect(screen.getByLabelText('Date de naissance, année').props.value).toBe('12');
+    await type('Date de naissance, jour', '1/2/2003');
+    expect(screen.getByLabelText('Date de naissance, année').props.value).toBe('2003');
   });
 
   it('opens the calendar and takes the picked date', async () => {
@@ -228,11 +228,11 @@ describe('Inscription, pendant la saisie', () => {
     await press('Choisir dans le calendrier');
     const options = DateTimePickerAndroid.open.mock.calls[0][0];
     await act(() => options.onChange({ type: 'dismissed' }, undefined));
-    expect(screen.getByLabelText('Année').props.value).toBe('');
+    expect(screen.getByLabelText('Date de naissance, année').props.value).toBe('');
     await act(() => options.onChange({ type: 'set' }, new Date(2001, 1, 9)));
-    expect(screen.getByLabelText('Jour').props.value).toBe('09');
-    expect(screen.getByLabelText('Mois').props.value).toBe('02');
-    expect(screen.getByLabelText('Année').props.value).toBe('2001');
+    expect(screen.getByLabelText('Date de naissance, jour').props.value).toBe('09');
+    expect(screen.getByLabelText('Date de naissance, mois').props.value).toBe('02');
+    expect(screen.getByLabelText('Date de naissance, année').props.value).toBe('2001');
   });
 });
 

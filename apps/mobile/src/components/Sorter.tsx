@@ -18,6 +18,7 @@ export function Sorter<K extends string>({
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityLabel={label}
+      accessibilityRole="radiogroup"
       contentContainerStyle={styles.row}
     >
       {options.map(([key, text]) => {
@@ -25,8 +26,8 @@ export function Sorter<K extends string>({
         return (
           <Pressable
             key={key}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
             onPress={() => onChange(key)}
             style={[styles.key, on && styles.on]}
           >

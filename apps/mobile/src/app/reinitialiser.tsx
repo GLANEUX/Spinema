@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
+import { PASSWORD_MIN_LENGTH } from '@spinema/shared';
 import { Key } from '../components/Key';
 import { Field } from '../components/Field';
 import { Memo, Note } from '../components/Memo';
@@ -62,7 +63,7 @@ export default function ResetPassword() {
                 autoComplete="new-password"
                 textContentType="newPassword"
               />
-              <Note>12 caractères minimum.</Note>
+              <Note>{PASSWORD_MIN_LENGTH} caractères minimum.</Note>
             </>
           )
         )}

@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme, type FilmSummary } from '@spinema/shared';
+import { certificationLabel } from './CertBadge';
 import { labelColor } from './Jaquette';
 
 export const SPINE_WIDTH = 34;
@@ -25,15 +26,18 @@ export function Spine({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={seen ? `${film.title}, vu` : film.title}
+      accessibilityLabel={`${film.title}, ${certificationLabel(film.certification)}${seen ? ', vu' : ''}`}
       accessibilityHint={onPress ? 'Ouvre sa fiche' : undefined}
       disabled={!onPress}
       onPress={onPress}
+      // Spines are narrow: the gap around them counts as the spine.
+      hitSlop={{ left: 4, right: 4, top: 8 }}
       style={({ pressed }) => [styles.spine, { height }, pressed && styles.pulled]}
     >
       <View style={[styles.label, { height: label, backgroundColor: labelColor(film.tmdbId) }]}>
         <Text
           numberOfLines={1}
+          maxFontSizeMultiplier={1.2}
           style={[
             styles.title,
             {

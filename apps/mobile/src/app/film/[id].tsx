@@ -228,7 +228,7 @@ function Content({ film }: { film: Film }) {
       <View style={styles.frames}>
         {film.backdropPath ? (
           <Image
-            source={{ uri: tmdbImage(film.backdropPath, 'w780') }}
+            source={{ uri: tmdbImage(film.backdropPath, 'w500') }}
             style={[styles.frame, styles.still]}
             accessibilityIgnoresInvertColors
           />
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: theme.fonts.imprime,
     fontSize: 30,
-    lineHeight: 30,
+    lineHeight: 36,
     textTransform: 'uppercase',
     color: '#1A1612',
   },
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
   binsTitle: { fontFamily: theme.fonts.main, fontSize: 20, color: '#4A443C' },
   tickets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   ticket: {
-    minHeight: 40,
+    minHeight: theme.touche.zoneMin,
     justifyContent: 'center',
     paddingHorizontal: 12,
     borderRadius: 3,

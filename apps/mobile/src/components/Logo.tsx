@@ -11,7 +11,7 @@ const STRIPES = [
 /** Striped block + SPINEMA wordmark (design/charte-graphique.html, « Logo »). */
 export function Logo({ size = 22 }: { size?: number }) {
   return (
-    <View style={styles.row} accessible accessibilityRole="header" accessibilityLabel="Spinema">
+    <View style={styles.row} accessible accessibilityLabel="Spinema">
       <View
         style={[
           styles.stripes,

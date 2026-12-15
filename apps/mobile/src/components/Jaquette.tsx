@@ -1,6 +1,6 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme, tmdbImage, type FilmSummary } from '@spinema/shared';
-import { CertBadge } from './CertBadge';
+import { CertBadge, certificationLabel } from './CertBadge';
 
 /** Label colour of a film, always the same for the same film. */
 export const labelColor = (tmdbId: number) =>
@@ -20,7 +20,7 @@ export function Jaquette({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${film.title}${film.year ? `, ${film.year}` : ''}${seen ? ', vu' : ''}`}
+      accessibilityLabel={`${film.title}${film.year ? `, ${film.year}` : ''}, ${certificationLabel(film.certification)}${seen ? ', vu' : ''}`}
       accessibilityHint="Ouvre sa fiche"
       onPress={onPress}
       style={({ pressed }) => [styles.case, pressed && styles.pressed]}
