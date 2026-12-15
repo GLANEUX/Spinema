@@ -72,6 +72,7 @@
    - [x] API : tendances de la semaine, films populaires ou mieux notés par genre et décennie (filtrés par l'âge chez TMDB et dans l'API)
    - [x] App : bac de « Trouver » avec ses étiquettes (Tendances, Populaires, Mieux notés, genre, époque), défilement sans fin
 10. Finitions, sauvegardes hors serveur et v1.0
-   - [x] Finitions de l'app : réessayer après une erreur (Machine, Étagère, Trouver), textes de chargement, TalkBack (classification lue, rôles des touches, télécommande, résultat annoncé), zones de toucher, grandes polices, images plus légères
-   - [ ] Lenteurs à surveiller sur de longues listes : étagère et carton dans un ScrollView (passer en FlatList au-delà de quelques centaines de films), rechargement de la Machine à chaque retour sur l'onglet
-   - [ ] Relecture de sécurité complète avant la v1.0
+
+- [x] Finitions de l'app : réessayer après une erreur (Machine, Étagère, Trouver), textes de chargement, TalkBack (classification lue, rôles des touches, télécommande, résultat annoncé), zones de toucher, grandes polices, images plus légères
+- [ ] Lenteurs à surveiller sur de longues listes : étagère et carton dans un ScrollView (passer en FlatList au-delà de quelques centaines de films), rechargement de la Machine à chaque retour sur l'onglet
+- [ ] Relecture de sécurité complète avant la v1.0
