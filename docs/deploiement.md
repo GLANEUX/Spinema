@@ -72,4 +72,26 @@ Les journaux des conteneurs contiennent des adresses IP. Ils sont plafonnés à 
 
 - Chaque nuit, [infra/backup/backup.sh](../infra/backup/backup.sh) sauvegarde la base et garde les 14 dernières copies.
 - [infra/backup/restore-test.sh](../infra/backup/restore-test.sh) vérifie que la dernière sauvegarde se restaure bien, dans une base jetable.
-- À faire : copier aussi les sauvegardes hors du serveur (voir [TODO.md](../TODO.md)).
+- Le PC de la mainteneuse en garde une copie chiffrée, au cas où le serveur disparaîtrait (voir ci-dessous).
+
+### Copie chiffrée sur le PC
+
+Pour l'installer, depuis WSL : `./scripts/setup-backup-pc.sh`. Le script demande de choisir une phrase secrète, à ranger dans un gestionnaire de mots de passe : **sans elle, les copies sont illisibles**.
+
+- **Le PC va chercher les copies**, toutes les heures quand WSL tourne, et rattrape celles qu'il a manquées. Le serveur n'a aucun accès au PC : il ne peut pas effacer les copies.
+- **Le serveur chiffre avant d'envoyer** ([send-backups.sh](../infra/backup/send-backups.sh), GnuPG). La clé SSH du PC peut lister les sauvegardes et en recevoir une chiffrée, rien d'autre.
+- **Conservation** : 14 jours, comme sur le serveur et comme promis dans la politique de confidentialité. La copie la plus récente n'est jamais effacée.
+- **Alerte** : une notification Windows s'affiche si aucune copie n'est arrivée depuis plus de 3 jours.
+- **Tout est dans** `~/spinema-sauvegardes` : copies, clés et scripts.
+
+| Pour…                                             | Commande                                                   |
+| ------------------------------------------------- | ---------------------------------------------------------- |
+| Vérifier qu'une copie se restaure                 | `./infra/backup-pc/restore-copy.sh`                        |
+| Déchiffrer la dernière copie                      | `./infra/backup-pc/restore-copy.sh --dump > base.sql.gz`   |
+| Relancer la copie (si la dernière a plus de 24 h) | `systemctl --user start spinema-sauvegardes`               |
+| Voir ce qui s'est passé                           | `journalctl --user -u spinema-sauvegardes`                 |
+| Arrêter les copies                                | `systemctl --user disable --now spinema-sauvegardes.timer` |
+
+Un fichier déchiffré contient les comptes : l'effacer dès qu'il a servi. Pour reconstruire un serveur, on l'importe dans une base vide avec `gunzip -c base.sql.gz | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U spinema -d spinema`, avant de démarrer l'API.
+
+Si le PC est perdu ou volé : retirer du serveur la ligne `spinema-sauvegardes-pc` de `/home/spinema/.ssh/authorized_keys`.

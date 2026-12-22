@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Daily PostgreSQL dump, run by cron on the server from the stack folder:
 #   15 3 * * * cd /opt/spinema && mkdir -p backups && bash infra/backup/backup.sh >> backups/backup.log 2>&1
-# Keeps the last 14 dumps. Copy the backups/ folder off the server (rclone, rsync…) to be safe.
+# Keeps the last 14 dumps. scripts/setup-backup-pc.sh copies them off the server, encrypted.
 set -euo pipefail
 # The dumps hold the accounts: only their owner may read them.
 umask 077

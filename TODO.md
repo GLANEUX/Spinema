@@ -24,7 +24,9 @@
 - [x] Tests de la base sur un vrai Postgres (Testcontainers)
 - [x] Scripts de sauvegarde quotidienne et de test de restauration (`infra/backup/`)
 - [x] Cron de sauvegarde sur le serveur (posé par `setup-staging-server.sh`)
-- [ ] Copier les sauvegardes hors du serveur, chiffrées : sur le PC (WSL) d'Océane, qui les récupère quand il est allumé (décision du 15/12/2026)
+- [x] Scripts de copie chiffrée hors du serveur, sur le PC (WSL) d'Océane, qui les récupère quand il est allumé (`setup-backup-pc.sh`)
+- [ ] Lancer `./scripts/setup-backup-pc.sh` une fois sur le PC (choix de la phrase secrète)
+- [ ] À la mise en prod : copier aussi les sauvegardes de la prod (le script ne connaît que le staging)
 - [x] Dependabot (npm, GitHub Actions, Docker) ; secrets scannés par GitGuardian
 
 ## Étape 2 : sécurité (en cours)

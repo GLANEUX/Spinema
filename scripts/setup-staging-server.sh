@@ -62,9 +62,13 @@ fi
 # The CI key can only run deploy.sh (no shell, no forwarding).
 if [ -n "$PUB" ]; then
   install -d -o spinema -g spinema -m 700 /home/spinema/.ssh
-  echo "restrict,command=\"$DIR/deploy.sh\" $PUB" > /home/spinema/.ssh/authorized_keys
-  chown spinema:spinema /home/spinema/.ssh/authorized_keys
-  chmod 600 /home/spinema/.ssh/authorized_keys
+  AUTH=/home/spinema/.ssh/authorized_keys
+  touch "$AUTH"
+  # Replaces the previous deploy key only: the PC's backup key (setup-backup-pc.sh) stays.
+  KEYS="$(awk '!/ github-actions-spinema-staging$/' "$AUTH")"
+  printf '%s\n' "$KEYS" "restrict,command=\"$DIR/deploy.sh\" $PUB" | sed '/^$/d' > "$AUTH"
+  chown spinema:spinema "$AUTH"
+  chmod 600 "$AUTH"
 fi
 
 echo "15 3 * * * spinema cd $DIR && mkdir -p backups && bash infra/backup/backup.sh >> backups/backup.log 2>&1" > /etc/cron.d/spinema-staging-backup
