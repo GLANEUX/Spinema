@@ -8,6 +8,8 @@ export const LIMITS = {
   socketMessageBytes: 64 * 1024,
   /** Socket.IO messages per connection: at most `max` per `windowMs`. */
   socketMessages: { max: 30, windowMs: 10_000 },
+  /** E-mails to one address: at most `max` per `windowMs`, whoever asks for them. */
+  mailsPerRecipient: { max: 5, windowMs: 60 * 60 * 1000 },
 } as const;
 
 /**

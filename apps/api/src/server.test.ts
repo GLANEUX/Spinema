@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { io as connect } from 'socket.io-client';
 import { healthSchema } from '@spinema/shared';
 import { buildServer, loggerOptions, type ServerDeps } from './server';
+import { redactUrl } from './log';
 import { LIMITS, createMessageLimiter } from './limits';
 import { DEV_AUTH_SECRET, loadEnv } from './env';
 
@@ -87,7 +88,17 @@ describe('logger', () => {
     expect(loggerOptions({ ...env, NODE_ENV: 'development' })).toMatchObject({
       transport: { target: 'pino-pretty' },
     });
-    expect(loggerOptions({ ...env, NODE_ENV: 'production' })).toEqual({ level: 'info' });
+    expect(loggerOptions({ ...env, NODE_ENV: 'production' })).toMatchObject({ level: 'info' });
+  });
+
+  it('never writes the one-time tokens of the e-mail links', () => {
+    expect(redactUrl('/api/auth/verify-email?token=abc.def&callbackURL=spinema%3A%2F%2Fx')).toBe(
+      '/api/auth/verify-email?token=***&callbackURL=spinema%3A%2F%2Fx',
+    );
+    expect(redactUrl('/api/auth/reset-password/abc123?callbackURL=x')).toBe(
+      '/api/auth/reset-password/***?callbackURL=x',
+    );
+    expect(redactUrl('/films/recherche?q=token&page=2')).toBe('/films/recherche?q=token&page=2');
   });
 });
 

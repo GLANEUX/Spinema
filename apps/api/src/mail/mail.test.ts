@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
-import { createMailer, createTemplates } from './index';
+import { createMailer, createTemplates, limitRecipients } from './index';
 import { escapeHtml } from './templates';
 
 const url = 'https://api.example.test/api/auth/verify-email?token=abc&callbackURL=spinema://x';
@@ -154,4 +154,28 @@ describe('SMTP transport (Mailpit)', () => {
     expect(full.Text).toContain(url);
     expect(full.HTML).toContain('Nouveau mot de passe');
   }, 30_000);
+});
+
+describe('limitRecipients', () => {
+  it('stops after a few e-mails to the same address, then starts again an hour later', async () => {
+    const sent: string[] = [];
+    let refused = 0;
+    let now = 0;
+    const mailer = limitRecipients(
+      { send: async ({ to }) => void sent.push(to) },
+      () => (refused += 1),
+      { max: 2, windowMs: 1000 },
+      () => now,
+    );
+    const write = (to: string) => mailer.send({ to, subject: '', text: '', html: '' });
+    await write('cible@example.test');
+    await write('Cible@Example.test');
+    await write('cible@example.test');
+    await write('autre@example.test');
+    expect(sent).toEqual(['cible@example.test', 'Cible@Example.test', 'autre@example.test']);
+    expect(refused).toBe(1);
+    now = 1000;
+    await write('cible@example.test');
+    expect(sent).toHaveLength(4);
+  });
 });

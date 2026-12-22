@@ -7,7 +7,7 @@ import * as schema from './schema';
 
 export { schema };
 /** Query helpers, from the same drizzle-orm instance as the schema. */
-export { and, desc, eq, inArray, sql } from 'drizzle-orm';
+export { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 
 /** Folder holding the SQL migrations, resolved next to this package. */
 export const migrationsFolder = fileURLToPath(new URL('../drizzle', import.meta.url));

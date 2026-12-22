@@ -1,7 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import { and, eq, inArray, schema } from '@spinema/db';
 import type { MachineFilm, MachineSetup, NowShowing } from '@spinema/shared';
-import { idParams, summary, type FilmContext, type MovieRow } from './films';
+import { idParams, summary, summaryColumns, type FilmContext, type MovieRow } from './films';
+
+const machineColumns = {
+  ...summaryColumns,
+  runtime: schema.movie.runtime,
+  genres: schema.movie.genres,
+};
+type MachineRow = Pick<MovieRow, keyof typeof machineColumns>;
 
 /**
  * The slot machine of my personal space (PLAN.md step 6). The draw itself runs on the phone with
@@ -16,18 +23,21 @@ export async function registerMachine(app: FastifyInstance, context: FilmContext
     if (!user) return reply;
     const [listed, boxed] = await Promise.all([
       db
-        .select({ movie: schema.movie })
+        .select({ movie: machineColumns })
         .from(schema.libraryItem)
         .innerJoin(schema.movie, eq(schema.movie.tmdbId, schema.libraryItem.tmdbId))
         .where(eq(schema.libraryItem.spaceId, user.spaceId)),
       db
-        .select({ movie: schema.movie, collectionId: schema.collectionItem.collectionId })
+        .select({ movie: machineColumns, collectionId: schema.collectionItem.collectionId })
         .from(schema.collectionItem)
         .innerJoin(schema.collection, eq(schema.collection.id, schema.collectionItem.collectionId))
         .innerJoin(schema.movie, eq(schema.movie.tmdbId, schema.collectionItem.tmdbId))
         .where(eq(schema.collection.spaceId, user.spaceId)),
     ]);
-    const films = new Map<number, { row: MovieRow; inMyList: boolean; collectionIds: string[] }>();
+    const films = new Map<
+      number,
+      { row: MachineRow; inMyList: boolean; collectionIds: string[] }
+    >();
     for (const { movie } of listed)
       films.set(movie.tmdbId, { row: movie, inMyList: true, collectionIds: [] });
     for (const { movie, collectionId } of boxed) {

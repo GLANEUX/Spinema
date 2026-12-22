@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 /** Minimum age to create an account (PLAN.md §1 Âge, RGPD in France). */
 export const MINIMUM_AGE = 15;
+/** Beyond, the birth date is a typing mistake. */
+export const MAXIMUM_AGE = 120;
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 128;
 
@@ -45,11 +47,15 @@ export const usernameSchema = z
     'Le pseudo fait 3 à 20 caractères : lettres, chiffres, _ . ou -.',
   );
 
-/** Birth date `YYYY-MM-DD`: a real date, not in the future. */
+/** Birth date `YYYY-MM-DD`: a real date, not in the future nor more than 120 years ago. */
 export const birthDateSchema = z
   .string()
   .refine((value) => parseDate(value) !== undefined, 'Date de naissance invalide.')
   .refine(
     (value) => parseDate(value) === undefined || ageOn(value, new Date()) >= 0,
     'La date de naissance est dans le futur.',
+  )
+  .refine(
+    (value) => parseDate(value) === undefined || ageOn(value, new Date()) <= MAXIMUM_AGE,
+    'Vérifie l’année de naissance.',
   );

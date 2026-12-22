@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer';
 import type { Env } from '../env';
 import type { Mailer } from '../mail-contract';
 
+export { limitRecipients } from './recipients';
 export { createTemplates } from './templates';
 
 type MailEnv = Pick<

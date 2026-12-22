@@ -47,7 +47,9 @@ export function safeNext(next) {
     typeof next !== 'string' ||
     !next.startsWith('/') ||
     next.startsWith('//') ||
-    next.includes('\\')
+    // Browsers read "\" as "/" and drop tabs and line breaks: "/<tab>/evil.test" leaves the site.
+    // eslint-disable-next-line no-control-regex
+    /[\\\u0000-\u001f\u007f]/.test(next)
   ) {
     return '/';
   }
@@ -70,12 +72,17 @@ export function createLimiter({ max, windowMs }) {
       return entry.count >= max;
     },
     fail(ip, now) {
+      // Forget the addresses whose block is over, so the list cannot grow forever.
+      for (const [key, { since }] of failures) if (now - since > windowMs) failures.delete(key);
       const entry = failures.get(ip);
       if (!entry || now - entry.since > windowMs) failures.set(ip, { count: 1, since: now });
       else entry.count += 1;
     },
     reset(ip) {
       failures.delete(ip);
+    },
+    get size() {
+      return failures.size;
     },
   };
 }

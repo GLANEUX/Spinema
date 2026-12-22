@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '@spinema/db';
-import { and, desc, eq, inArray, schema } from '@spinema/db';
+import { and, desc, eq, inArray, schema, sql } from '@spinema/db';
 import {
   ageOn,
   allowedCertifications,
@@ -72,7 +72,24 @@ export function toRow(movie: TmdbMovie, refreshedAt: Date): MovieRow {
   };
 }
 
-export const summary = (row: MovieRow): FilmSummary => ({
+/** The columns of a film in a list: the rest (summary, actors…) weighs ten times more. */
+export const summaryColumns = {
+  tmdbId: schema.movie.tmdbId,
+  title: schema.movie.title,
+  originalTitle: schema.movie.originalTitle,
+  year: schema.movie.year,
+  posterPath: schema.movie.posterPath,
+  certification: schema.movie.certification,
+};
+export type SummaryRow = Pick<MovieRow, keyof typeof summaryColumns>;
+
+/**
+ * Films one person may keep in « À voir », and in all their collections together. Far above real
+ * use: the machine loads them all at once, and a huge list would exhaust the server's memory.
+ */
+export const MAX_LISTED_FILMS = 2000;
+
+export const summary = (row: SummaryRow): FilmSummary => ({
   tmdbId: row.tmdbId,
   title: row.title,
   originalTitle: row.originalTitle,
@@ -345,7 +362,7 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
     if (!user) return reply;
     const rows = await db
       .select({
-        movie: schema.movie,
+        movie: summaryColumns,
         addedAt: schema.libraryItem.createdAt,
         seenAt: schema.watched.watchedAt,
       })
@@ -376,6 +393,20 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
     if (!user) return reply;
     const row = await visibleFilm(reply, user, params.data.tmdbId);
     if (!row) return reply;
+    const [listed] = await db
+      .select({
+        count: sql<number>`count(*)::int`,
+        already: sql<boolean>`coalesce(bool_or(${schema.libraryItem.tmdbId} = ${row.tmdbId}), false)`,
+      })
+      .from(schema.libraryItem)
+      .where(eq(schema.libraryItem.spaceId, user.spaceId));
+    if (listed && listed.count >= MAX_LISTED_FILMS && !listed.already)
+      return fail(
+        reply,
+        409,
+        'LIST_FULL',
+        `Ta liste « À voir » est pleine (${MAX_LISTED_FILMS} films) : retires-en avant d’en ajouter.`,
+      );
     await db.transaction(async (tx) => {
       const [item] = await tx
         .insert(schema.libraryItem)

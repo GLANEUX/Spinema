@@ -63,13 +63,16 @@ const readForm = (req) =>
     let body = '';
     req.on('data', (chunk) => {
       body += chunk;
-      if (body.length > 2048) reject(new Error('too large'));
+      if (body.length <= 2048) return;
+      // Stop keeping what follows.
+      req.removeAllListeners('data').resume();
+      reject(new Error('too large'));
     });
     req.on('end', () => resolve(new URLSearchParams(body)));
     req.on('error', reject);
   });
 
-createServer(async (req, res) => {
+async function handle(req, res) {
   const url = new URL(req.url ?? '/', 'http://gate');
   const now = Date.now();
 
@@ -107,4 +110,13 @@ createServer(async (req, res) => {
   }
 
   return send(res, 404, '');
+}
+
+createServer((req, res) => {
+  // A request that breaks something gets an error; it never stops the gate for everyone.
+  handle(req, res).catch((error) => {
+    console.error(error);
+    if (res.headersSent) res.destroy();
+    else send(res, 400, '');
+  });
 }).listen(Number(process.env.PORT ?? 8080), () => console.log('gate prêt'));
