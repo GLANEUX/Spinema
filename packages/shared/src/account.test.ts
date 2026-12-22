@@ -48,8 +48,8 @@ describe('birthDateSchema', () => {
     expect(birthDateSchema.safeParse('2000-02-29').success).toBe(true);
   });
 
-  it('refuses impossible dates, other formats and the future', () => {
-    for (const bad of ['2001-02-29', '2000-13-01', '01/01/2000', '2999-01-01']) {
+  it('refuses impossible dates, other formats, the future and more than 120 years', () => {
+    for (const bad of ['2001-02-29', '2000-13-01', '01/01/2000', '2999-01-01', '1800-01-01']) {
       expect(birthDateSchema.safeParse(bad).success).toBe(false);
     }
   });

@@ -1,7 +1,8 @@
 import { createDb } from '@spinema/db';
 import { createAuth } from './auth';
 import { loadEnv } from './env';
-import { createMailer, createTemplates } from './mail';
+import { schedulePurge } from './cleanup';
+import { createMailer, createTemplates, limitRecipients } from './mail';
 import { buildServer } from './server';
 import { createTmdb } from './tmdb';
 
@@ -14,7 +15,9 @@ const mailLog = { info: (obj: object, msg: string) => app.log.info(obj, msg) };
 const auth = createAuth({
   db: database.db,
   env,
-  mailer: createMailer(env, mailLog),
+  mailer: limitRecipients(createMailer(env, mailLog), () =>
+    app.log.warn('e-mail non envoyé : trop d’e-mails vers la même adresse'),
+  ),
   templates: createTemplates(env.BETTER_AUTH_URL),
 });
 const { app } = await buildServer({
@@ -23,7 +26,11 @@ const { app } = await buildServer({
   accounts: { auth, db: database.db },
   tmdb: createTmdb({ token: env.TMDB_TOKEN }),
 });
-app.addHook('onClose', () => database.close());
+const stopPurge = schedulePurge(database.db, (error) => app.log.error(error, 'purge impossible'));
+app.addHook('onClose', () => {
+  stopPurge();
+  return database.close();
+});
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {

@@ -3,6 +3,8 @@
 #   15 3 * * * cd /opt/spinema && mkdir -p backups && bash infra/backup/backup.sh >> backups/backup.log 2>&1
 # Keeps the last 14 dumps. Copy the backups/ folder off the server (rclone, rsync…) to be safe.
 set -euo pipefail
+# The dumps hold the accounts: only their owner may read them.
+umask 077
 cd "$(dirname "$0")/../.."
 set -a; source .env; set +a
 

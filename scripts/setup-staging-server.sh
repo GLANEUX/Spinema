@@ -81,6 +81,12 @@ if [ -n "$DOMAIN" ]; then
 limit_req_zone \$binary_remote_addr zone=spinema_staging_api:10m rate=10r/s;
 limit_conn_zone \$binary_remote_addr zone=spinema_staging_conn:10m;
 
+# The links of the e-mails hold one-time tokens: they stay out of the access log.
+map \$request_uri \$spinema_staging_log {
+  default 1;
+  ~^/api/auth/(reset-password/|verify-email) 0;
+}
+
 server {
   server_name staging.$DOMAIN;
   server_tokens off;
@@ -96,6 +102,7 @@ server {
 server {
   server_name api.staging.$DOMAIN;
   server_tokens off;
+  access_log /var/log/nginx/access.log combined if=\$spinema_staging_log;
   add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
   location / {
     # 10 requests/s per address with bursts of 40, at most 20 open connections (WebSocket included).

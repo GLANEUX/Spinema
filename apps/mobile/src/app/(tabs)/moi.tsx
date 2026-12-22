@@ -74,9 +74,8 @@ export default function Me() {
       {deleting ? (
         <Memo title="Supprimer mon compte" tilt={-0.6}>
           <Note>C’est définitif. Seront supprimés :</Note>
-          <Note>· ton compte, ton étagère, tes collections et tes films vus ;</Note>
-          <Note>· les films que tu as partagés et tes ajouts dans les salons ;</Note>
-          <Note>· les salons dont tu es propriétaire, pour tous leurs membres.</Note>
+          <Note>· ton compte : e-mail, pseudo, mot de passe, date de naissance ;</Note>
+          <Note>· ton étagère, tes collections et tes films vus.</Note>
           <Field
             label="Ton mot de passe, pour confirmer"
             value={password}

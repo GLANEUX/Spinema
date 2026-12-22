@@ -8,7 +8,14 @@ import {
   type ShelfFilm,
 } from '@spinema/shared';
 import { fail } from './accounts';
-import { idParams, summary, type FilmContext, type MovieRow } from './films';
+import {
+  idParams,
+  MAX_LISTED_FILMS,
+  summary,
+  summaryColumns,
+  type FilmContext,
+  type SummaryRow,
+} from './films';
 
 /** Collections one person may have in a space. */
 export const MAX_COLLECTIONS = 50;
@@ -16,16 +23,33 @@ export const COLLECTION_NAME_MAX = 40;
 
 const collectionParams = z.object({ id: z.string().uuid() });
 const collectionFilmParams = collectionParams.extend(idParams.shape);
+/**
+ * A name one can read: something visible, no control character (PostgreSQL refuses some) and
+ * nothing that turns the text around. Emojis are fine.
+ */
+const READABLE = /^(?=.*[\p{L}\p{N}\p{P}\p{S}])[^\p{Cc}\p{Cs}\u202A-\u202E\u2066-\u2069]*$/u;
 const collectionBody = z.object({
   name: z
     .string()
     .trim()
     .min(1)
     .max(COLLECTION_NAME_MAX)
-    .transform((s) => s.replace(/\s+/g, ' ')),
+    .transform((s) => s.replace(/\s+/g, ' '))
+    .refine((s) => READABLE.test(s)),
 });
 
-const shelfFilm = (row: MovieRow, seen: boolean): ShelfFilm => ({ ...summary(row), seen });
+const categoryColumns = {
+  tmdbId: schema.movie.tmdbId,
+  genres: schema.movie.genres,
+  runtime: schema.movie.runtime,
+  year: schema.movie.year,
+  originalLanguage: schema.movie.originalLanguage,
+  directors: schema.movie.directors,
+  voteAverage: schema.movie.voteAverage,
+  certification: schema.movie.certification,
+};
+
+const shelfFilm = (row: SummaryRow, seen: boolean): ShelfFilm => ({ ...summary(row), seen });
 
 /**
  * Seen films, collections and automatic categories of my personal space (PLAN.md step 5).
@@ -73,7 +97,7 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
     const user = await member(request, reply);
     if (!user) return reply;
     const rows = await db
-      .select({ movie: schema.movie, seenAt: schema.watched.watchedAt })
+      .select({ movie: summaryColumns, seenAt: schema.watched.watchedAt })
       .from(schema.watched)
       .innerJoin(schema.movie, eq(schema.movie.tmdbId, schema.watched.tmdbId))
       .where(eq(schema.watched.userId, user.id))
@@ -234,7 +258,7 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
     const collection = await ownCollection(user.spaceId, params.data.id);
     if (!collection) return collectionNotFound(reply);
     const rows = await db
-      .select({ movie: schema.movie })
+      .select({ movie: summaryColumns })
       .from(schema.collectionItem)
       .innerJoin(schema.movie, eq(schema.movie.tmdbId, schema.collectionItem.tmdbId))
       .where(eq(schema.collectionItem.collectionId, collection.id))
@@ -258,6 +282,21 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
     if (!collection) return collectionNotFound(reply);
     const row = await visibleFilm(reply, user, params.data.tmdbId);
     if (!row) return reply;
+    const [boxed] = await db
+      .select({
+        count: sql<number>`count(*)::int`,
+        already: sql<boolean>`coalesce(bool_or(${schema.collectionItem.collectionId} = ${collection.id} and ${schema.collectionItem.tmdbId} = ${row.tmdbId}), false)`,
+      })
+      .from(schema.collectionItem)
+      .innerJoin(schema.collection, eq(schema.collection.id, schema.collectionItem.collectionId))
+      .where(eq(schema.collection.spaceId, user.spaceId));
+    if (boxed && boxed.count >= MAX_LISTED_FILMS && !boxed.already)
+      return fail(
+        reply,
+        409,
+        'COLLECTIONS_FULL',
+        `Tes collections sont pleines (${MAX_LISTED_FILMS} films en tout) : retires-en avant d’en ajouter.`,
+      );
     await db
       .insert(schema.collectionItem)
       .values({ collectionId: collection.id, tmdbId: row.tmdbId })
@@ -289,7 +328,7 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
     const user = await member(request, reply);
     if (!user) return reply;
     const rows = await db
-      .select({ movie: schema.movie, seenAt: schema.watched.watchedAt })
+      .select({ movie: categoryColumns, seenAt: schema.watched.watchedAt })
       .from(schema.libraryItem)
       .innerJoin(schema.movie, eq(schema.movie.tmdbId, schema.libraryItem.tmdbId))
       .leftJoin(

@@ -52,6 +52,8 @@ test('only redirects to paths of the same site', () => {
   assert.equal(safeNext('https://evil.test'), '/');
   assert.equal(safeNext('//evil.test'), '/');
   assert.equal(safeNext('/\\evil.test'), '/');
+  for (const hidden of ['\t', '\n', '\r', '\0'])
+    assert.equal(safeNext(`/${hidden}/evil.test`), '/');
   assert.equal(safeNext('/_gate/login'), '/');
   assert.equal(safeNext(undefined), '/');
 });
@@ -69,4 +71,11 @@ test('blocks an address after 5 failures for 15 minutes', () => {
   assert.equal(limiter.isBlocked('1.2.3.4', now + 900_001), false);
   limiter.reset('1.2.3.4');
   assert.equal(limiter.isBlocked('1.2.3.4', now), false);
+});
+
+test('forgets the addresses whose block is over', () => {
+  const limiter = createLimiter({ max: 5, windowMs: 1000 });
+  for (let i = 0; i < 100; i += 1) limiter.fail(`10.0.0.${i}`, 0);
+  limiter.fail('10.0.1.1', 5000);
+  assert.equal(limiter.size, 1);
 });

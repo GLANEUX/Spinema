@@ -43,6 +43,27 @@ export interface AuthDeps {
   rateLimit?: boolean;
 }
 
+/**
+ * Better Auth routes the app never calls: closed, so they cannot be used to change a profile behind
+ * the app's rules (birth date, pseudo) or to guess a password with a stolen session. Open one only
+ * with the screen that needs it, its limits and its tests.
+ */
+export const CLOSED_PATHS = [
+  '/update-user',
+  '/update-session',
+  '/change-email',
+  '/change-password',
+  '/verify-password',
+  '/sign-in/social',
+  '/link-social',
+  '/unlink-account',
+  '/list-accounts',
+  '/account-info',
+  '/refresh-token',
+  '/get-access-token',
+  '/expo-authorization-proxy',
+];
+
 const badRequest = (code: string, message: string) =>
   new APIError('BAD_REQUEST', { code, message });
 
@@ -57,6 +78,7 @@ export function authOptions({ db, env, mailer, templates, rateLimit = true }: Au
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [...env.CORS_ORIGINS, ...APP_SCHEMES],
+    disabledPaths: CLOSED_PATHS,
     database: drizzleAdapter(db, { provider: 'pg', schema }),
     emailAndPassword: {
       enabled: true,
@@ -75,7 +97,9 @@ export function authOptions({ db, env, mailer, templates, rateLimit = true }: Au
     emailVerification: {
       sendOnSignUp: true,
       sendOnSignIn: true,
-      autoSignInAfterVerification: true,
+      // The link only confirms the address, then the person signs in. Opening a session here would
+      // put it in the spinema:// link, readable by any app that registers the same scheme.
+      autoSignInAfterVerification: false,
       expiresIn: 24 * 60 * 60,
       sendVerificationEmail: async ({ user, url }) => {
         await mailer.send({
@@ -122,12 +146,12 @@ export function authOptions({ db, env, mailer, templates, rateLimit = true }: Au
         if (ctx.path === '/sign-up/email' && !ctx.body?.username) {
           throw badRequest('USERNAME_REQUIRED', 'Choisis un pseudo.');
         }
-        // The age decides which films someone sees: the birth date is only given at sign-up.
-        if (ctx.path === '/update-user' && ctx.body && 'birthDate' in ctx.body) {
-          throw badRequest(
-            'BIRTH_DATE_LOCKED',
-            'La date de naissance ne se change pas. Écris à contact@spinema.fr en cas d’erreur.',
-          );
+        // The only name is the pseudo, whose format is checked. Free text here would end up in the
+        // e-mails sent to an address the person typed: phishing signed by Spinema.
+        if (ctx.path === '/sign-up/email') {
+          ctx.body.name = ctx.body.username;
+          ctx.body.displayUsername = ctx.body.username;
+          delete ctx.body.image;
         }
         if (ctx.path === '/delete-user' && !ctx.body?.password) {
           throw badRequest(
@@ -169,7 +193,9 @@ export function authOptions({ db, env, mailer, templates, rateLimit = true }: Au
       customRules: {
         '/sign-in/email': { window: 60, max: 5 },
         '/sign-in/username': { window: 60, max: 5 },
-        '/sign-up/email': { window: 60, max: 3 },
+        // These send an e-mail to any address: kept low, to spare strangers and our daily quota.
+        '/sign-up/email': { window: 60 * 60, max: 10 },
+        '/send-verification-email': { window: 300, max: 3 },
         // Checked while typing a pseudo at sign-up (after a pause): a few per minute is plenty.
         '/is-username-available': { window: 60, max: 30 },
         '/request-password-reset': { window: 300, max: 3 },
@@ -179,6 +205,9 @@ export function authOptions({ db, env, mailer, templates, rateLimit = true }: Au
     },
     advanced: {
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+      // E-mails leave after the answer: waiting for the mail server would make the answer slower for
+      // addresses that have an account, and tell who is registered. Better Auth logs the failures.
+      backgroundTasks: { handler: (task) => void task },
     },
   } satisfies BetterAuthOptions;
 }

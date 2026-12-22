@@ -3,6 +3,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { createDb, eq, schema, type Database } from '@spinema/db';
 import type { Category, CollectionSummary, ShelfFilm } from '@spinema/shared';
 import { createAuth } from './auth';
+import { MAX_LISTED_FILMS } from './films';
 import { buildServer, type ServerDeps } from './server';
 import { MAX_COLLECTIONS } from './shelf';
 import { TmdbUnavailable, movieSchema, type Tmdb, type TmdbMovie } from './tmdb';
@@ -129,6 +130,20 @@ afterAll(async () => {
   await database?.close();
   await container?.stop();
 });
+
+/** Enough films in the cache to fill a list, written straight in the database. */
+const fillMovies = () =>
+  database.db
+    .insert(schema.movie)
+    .values(
+      Array.from({ length: MAX_LISTED_FILMS - 1 }, (_, i) => ({
+        tmdbId: 100_000 + i,
+        title: `Film ${i}`,
+        originalTitle: `Film ${i}`,
+        refreshedAt: new Date(),
+      })),
+    )
+    .onConflictDoNothing();
 
 describe('signed out', () => {
   it('needs a session for every shelf route', async () => {
@@ -271,6 +286,56 @@ describe('collections', () => {
     );
     // Someone else may use the same name.
     await newCollection(await person(), 'DVD');
+  });
+
+  it('refuses names nobody can read, keeps emojis', async () => {
+    const me = await person();
+    for (const name of ['a\u0000b', '\u200b\u200b', '\u202Elive', '\ud800']) {
+      const res = await call('POST', '/me/collections', me, { name });
+      expect(res.statusCode).toBe(400);
+    }
+    const res = await call('POST', '/me/collections', me, { name: 'Soirée 👨‍👩‍👧 & co' });
+    expect(res.statusCode).toBe(201);
+  });
+
+  it(`holds ${MAX_LISTED_FILMS} films in all, so one account cannot exhaust the server`, async () => {
+    const me = await person();
+    const box = (await call('POST', '/me/collections', me, { name: 'Pleine' })).json().collection;
+    const other = (await call('POST', '/me/collections', me, { name: 'Autre' })).json().collection;
+    await call('PUT', `/me/collections/${box.id}/films/1`, me);
+    await fillMovies();
+    await database.db.insert(schema.collectionItem).values(
+      Array.from({ length: MAX_LISTED_FILMS - 1 }, (_, i) => ({
+        collectionId: box.id as string,
+        tmdbId: 100_000 + i,
+      })),
+    );
+    const res = await call('PUT', `/me/collections/${other.id}/films/1`, me);
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ code: 'COLLECTIONS_FULL' });
+    // Already there: nothing to add, nothing to refuse.
+    expect((await call('PUT', `/me/collections/${box.id}/films/1`, me)).statusCode).toBe(200);
+  });
+
+  it(`stops « À voir » at ${MAX_LISTED_FILMS} films`, async () => {
+    const me = await person();
+    await call('PUT', '/me/a-voir/1', me);
+    const [space] = await database.db
+      .select({ id: schema.space.id })
+      .from(schema.space)
+      .innerJoin(schema.user, eq(schema.user.id, schema.space.ownerId))
+      .where(eq(schema.user.username, `shelf${counter}`));
+    await fillMovies();
+    await database.db.insert(schema.libraryItem).values(
+      Array.from({ length: MAX_LISTED_FILMS - 1 }, (_, i) => ({
+        spaceId: space!.id,
+        tmdbId: 100_000 + i,
+      })),
+    );
+    const res = await call('PUT', '/me/a-voir/2', me);
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ code: 'LIST_FULL' });
+    expect((await call('PUT', '/me/a-voir/1', me)).statusCode).toBe(200);
   });
 
   it(`stops at ${MAX_COLLECTIONS} collections`, async () => {

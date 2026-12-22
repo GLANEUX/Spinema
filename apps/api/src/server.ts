@@ -11,6 +11,7 @@ import { registerMachine } from './machine';
 import { registerShelf } from './shelf';
 import { WALL_PATH, WALL_PNG } from './mail/templates';
 import { LIMITS, createMessageLimiter } from './limits';
+import { requestForLog } from './log';
 import { createTmdb, type Tmdb } from './tmdb';
 
 export const VERSION = '0.1.0';
@@ -30,7 +31,7 @@ export function loggerOptions(env: ServerDeps['env']): FastifyServerOptions['log
   if (env.NODE_ENV === 'test') return false;
   if (env.NODE_ENV === 'development')
     return { level: env.LOG_LEVEL, transport: { target: 'pino-pretty' } };
-  return { level: env.LOG_LEVEL };
+  return { level: env.LOG_LEVEL, serializers: { req: requestForLog } };
 }
 
 export async function buildServer({ env, pingDb, accounts, tmdb }: ServerDeps) {

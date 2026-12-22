@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { io as connect } from 'socket.io-client';
 import { createDb, eq, schema, type Database } from '@spinema/db';
-import { createAuth } from './auth';
-import type { MailMessage, MailTemplates } from './mail-contract';
+import { CLOSED_PATHS, createAuth } from './auth';
+import { purgeExpired } from './cleanup';
+import type { Mailer, MailMessage, MailTemplates } from './mail-contract';
 import { buildServer, type ServerDeps } from './server';
 
 // Accounts against a real PostgreSQL in Docker (same image as docker-compose.yml).
@@ -36,12 +37,14 @@ const env = {
   PWNED_PASSWORD_CHECK: false,
 } as const;
 
-async function server(options: { rateLimit?: boolean; requireVerification?: boolean } = {}) {
+async function server(
+  options: { rateLimit?: boolean; requireVerification?: boolean; mailer?: Mailer } = {},
+) {
   const authEnv = { ...env, CORS_ORIGINS: [...env.CORS_ORIGINS] };
   const auth = createAuth({
     db: database.db,
     env: { ...authEnv, REQUIRE_EMAIL_VERIFICATION: options.requireVerification ?? true },
-    mailer: { send: async (message) => void mails.push(message) },
+    mailer: options.mailer ?? { send: async (message) => void mails.push(message) },
     templates,
     rateLimit: options.rateLimit ?? false,
   });
@@ -422,20 +425,114 @@ describe('socket', () => {
   });
 });
 
-describe('birth date', () => {
-  it('is set at sign-up and never changed afterwards', async () => {
+describe('attacks', () => {
+  it('never changes the birth date after sign-up: the profile routes are closed', async () => {
     const minor = await signedUpUser({ birthDate: '2010-01-01' });
-    for (const birthDate of ['1990-01-01', 'nonsense']) {
-      const res = await post(app, '/api/auth/update-user', { birthDate }, minor.cookie);
-      expect(res.statusCode).toBe(400);
-      expect(res.json().code).toBe('BIRTH_DATE_LOCKED');
+    for (const path of CLOSED_PATHS) {
+      const body = { birthDate: '1990-01-01', name: 'Lou', password: PASSWORD };
+      const res = await post(app, `/api/auth${path}`, body, minor.cookie);
+      expect([path, res.statusCode]).toEqual([path, 404]);
     }
     const me = await app.inject({ method: 'GET', url: '/me', headers: { cookie: minor.cookie } });
-    expect(me.statusCode).toBe(200);
     expect(me.json().age).toBeLessThan(18);
-    // The rest of the profile still changes.
-    expect(
-      (await post(app, '/api/auth/update-user', { name: 'Lou' }, minor.cookie)).statusCode,
-    ).toBe(200);
+  });
+
+  it('takes no name but the pseudo, so no free text reaches the e-mails', async () => {
+    const user = fresh({
+      name: 'Va sur http://evil.test',
+      displayUsername: 'Compte bloqué, va sur http://evil.test',
+      image: 'http://evil.test/x.png',
+      emailVerified: true,
+      id: 'admin',
+    });
+    expect((await post(app, '/api/auth/sign-up/email', user)).statusCode).toBe(200);
+    expect(lastMailTo(user.email).text).not.toContain('evil.test');
+    const [row] = await database.db
+      .select()
+      .from(schema.user)
+      .where(eq(schema.user.email, user.email));
+    expect(row).toMatchObject({
+      name: user.username,
+      displayUsername: user.username,
+      image: null,
+      emailVerified: false,
+    });
+    expect(row!.id).not.toBe('admin');
+  });
+
+  it('refuses a pseudo that is not a text', async () => {
+    for (const username of [123, ['Lou'], { a: 1 }]) {
+      const res = await post(app, '/api/auth/sign-up/email', fresh({ username }));
+      expect(res.statusCode).toBe(400);
+    }
+  });
+
+  it('puts no session in the link that goes back to the app', async () => {
+    const user = fresh({ callbackURL: 'spinema://connexion?verifie=1' });
+    await post(app, '/api/auth/sign-up/email', user);
+    const res = await app.inject({ method: 'GET', url: linkIn(user.email) });
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe('spinema://connexion?verifie=1');
+    expect(res.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('answers without waiting for the mail server, which would tell who has an account', async () => {
+    const known = await signedUpUser();
+    let release = () => {};
+    const slow = new Promise<void>((resolve) => (release = resolve));
+    const target = await server({ mailer: { send: () => slow } });
+    const reset = (email: string) =>
+      post(target, '/api/auth/request-password-reset', { email, redirectTo: 'spinema://x' });
+    // Would hang until the test times out if the answer waited for the e-mail.
+    expect((await reset(known.email)).statusCode).toBe(200);
+    expect((await reset('personne@example.test')).statusCode).toBe(200);
+    expect((await post(target, '/api/auth/sign-up/email', fresh())).statusCode).toBe(200);
+    release();
+    await target.close();
+  });
+
+  it('limits the e-mails one visitor can trigger', async () => {
+    const limited = await server({ rateLimit: true });
+    const ask = () =>
+      post(limited, '/api/auth/send-verification-email', { email: 'cible@example.test' });
+    const codes = [];
+    for (let i = 0; i < 4; i += 1) codes.push((await ask()).statusCode);
+    expect(codes).toEqual([200, 200, 200, 429]);
+    await limited.close();
+  });
+});
+
+describe('purge', () => {
+  it('deletes expired sessions, links and old counters, and keeps the others', async () => {
+    const user = await signedUpUser();
+    const stale = await signedUpUser();
+    const now = new Date();
+    const past = new Date(now.getTime() - 1000);
+    const idOf = async (email: string) =>
+      (await database.db.select().from(schema.user).where(eq(schema.user.email, email)))[0]!.id;
+    const staleId = await idOf(stale.email);
+    await database.db
+      .update(schema.session)
+      .set({ expiresAt: past })
+      .where(eq(schema.session.userId, staleId));
+    await database.db.insert(schema.verification).values([
+      { id: 'old', identifier: 'old', value: 'x', expiresAt: past },
+      { id: 'new', identifier: 'new', value: 'x', expiresAt: new Date(now.getTime() + 60_000) },
+    ]);
+    await database.db.insert(schema.rateLimit).values([
+      { id: 'old', key: '1.1.1.1|/x', count: 1, lastRequest: now.getTime() - 25 * 3_600_000 },
+      { id: 'new', key: '2.2.2.2|/x', count: 1, lastRequest: now.getTime() },
+    ]);
+    await purgeExpired(database.db, now);
+    const sessions = await database.db.select().from(schema.session);
+    expect(sessions.some((s) => s.userId === staleId)).toBe(false);
+    const links = (await database.db.select().from(schema.verification)).map((v) => v.id);
+    expect(links).toContain('new');
+    expect(links).not.toContain('old');
+    const counters = (await database.db.select().from(schema.rateLimit)).map((r) => r.id);
+    expect(counters).toContain('new');
+    expect(counters).not.toContain('old');
+    const me = await app.inject({ method: 'GET', url: '/me', headers: { cookie: user.cookie } });
+    expect(me.statusCode).toBe(200);
   });
 });

@@ -18,6 +18,7 @@ services:
     restart: unless-stopped
     logging: *logging
     mem_limit: 256m
+    security_opt: ['no-new-privileges:true']
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-spinema}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
@@ -75,6 +76,8 @@ services:
     mem_limit: 48m
     user: node
     read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     command: ['node', '/gate/server.mjs']
     volumes:
       - ./infra/staging/gate:/gate:ro
@@ -87,6 +90,7 @@ services:
     restart: unless-stopped
     logging: *logging
     mem_limit: 32m
+    security_opt: ['no-new-privileges:true']
     depends_on:
       - gate
     volumes:

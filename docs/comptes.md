@@ -14,7 +14,7 @@ Référence commune pour l'API, les e-mails et l'app. Les règles de sécurité 
 | ------------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `email`      | `user.email`                                  | e-mail valide, unique, vérifié avant la première connexion                                                                                                  |
 | `username`   | `user.username` (plugin `username`)           | le **pseudo** : 3 à 20 caractères, lettres, chiffres, `_`, `.` et `-` ; unique sans tenir compte des majuscules ; affiché tel que saisi (`displayUsername`) |
-| `name`       | `user.name`                                   | exigé par Better Auth : on y met le pseudo                                                                                                                  |
+| `name`       | `user.name`                                   | exigé par Better Auth : le serveur y recopie le pseudo, quoi qu'envoie l'app (aucun texte libre dans nos e-mails)                                           |
 | `birthDate`  | `user.birthDate` (champ ajouté, `YYYY-MM-DD`) | obligatoire, **15 ans minimum** (`isOldEnough` dans `packages/shared`), jamais montré aux autres                                                            |
 | mot de passe | table `account` (empreinte)                   | **12 à 128 caractères**, aucune règle de composition, refusé s'il a fuité (Have I Been Pwned)                                                               |
 
@@ -23,7 +23,7 @@ Référence commune pour l'API, les e-mails et l'app. Les règles de sécurité 
 | Parcours              | Route                                                                                       | Détail                                                                                                                     |
 | --------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Inscription           | `POST /api/auth/sign-up/email`                                                              | `{ email, password, name, username, birthDate }`. Envoie l'e-mail de vérification. Pas de connexion avant la vérification. |
-| Vérification          | lien de l'e-mail → `GET /api/auth/verify-email?token=…&callbackURL=<app>`                   | puis retour dans l'app (`<schéma>://connexion?verifie=1`)                                                                  |
+| Vérification          | lien de l'e-mail → `GET /api/auth/verify-email?token=…&callbackURL=<app>`                   | puis retour dans l'app (`<schéma>://connexion?verifie=1`), où la personne se connecte : le lien n'ouvre pas de session     |
 | Connexion             | `POST /api/auth/sign-in/email` ou `/sign-in/username`                                       | message identique quel que soit le problème : « E-mail ou mot de passe incorrect. »                                        |
 | Mot de passe oublié   | `POST /api/auth/request-password-reset` `{ email, redirectTo: "<schéma>://reinitialiser" }` | réponse identique que l'e-mail existe ou non ; lien valable 1 h, à usage unique                                            |
 | Nouveau mot de passe  | `POST /api/auth/reset-password` `{ newPassword, token }`                                    | déconnecte toutes les autres sessions                                                                                      |
@@ -31,6 +31,12 @@ Référence commune pour l'API, les e-mails et l'app. Les règles de sécurité 
 | Suppression du compte | `POST /api/auth/delete-user` `{ password }`                                                 | supprime tout (voir PLAN.md §1 _Cycle de vie_)                                                                             |
 
 **Schémas de l'app** (liens profonds), selon la variante : `spinema` (prod), `spinema-preview` (préprod), `spinema-development` (dev). Ils sont dans `trustedOrigins`.
+
+**Routes fermées** : celles que l'app n'utilise pas répondent 404 (`CLOSED_PATHS` dans `apps/api/src/auth.ts`) : modifier le profil, l'e-mail ou le mot de passe depuis une session, vérifier un mot de passe, comptes sociaux. En ouvrir une demande son écran, ses limites et ses tests.
+
+**Limites** : par adresse IP, 5 connexions par minute, 10 inscriptions par heure, 3 renvois de vérification et 3 « mot de passe oublié » par 5 minutes ; et 5 e-mails par heure au plus vers une même adresse, quel que soit le demandeur. Les e-mails partent après la réponse, pour que sa durée ne dise pas qui a un compte.
+
+**Ménage** : au démarrage puis chaque jour, l'API efface les sessions et les liens expirés, et les compteurs de limites (donc les adresses IP) de plus d'un jour (`apps/api/src/cleanup.ts`). Les jetons des liens ne sont jamais écrits dans les journaux.
 
 ## Routes Spinema (session obligatoire)
 
