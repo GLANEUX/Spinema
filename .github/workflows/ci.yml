@@ -25,6 +25,16 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - name: Scripts are executable
+        # A script committed without its executable flag answers "Permission denied".
+        # To fix: git update-index --chmod=+x <file> && chmod +x <file>
+        run: |
+          MISSING="$(git ls-files -s | awk '$1 == "100644" { print $4 }' |
+            xargs awk 'FNR == 1 && /^#!/ { print FILENAME } { nextfile }')"
+          if [ -n "$MISSING" ]; then
+            echo "::error::Not executable: $(echo "$MISSING" | paste -sd ' ')"
+            exit 1
+          fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
