@@ -457,4 +457,4 @@ Règles permanentes, vérifiées à chaque étape (références : OWASP API Top 
 | Question | Contexte |
 |---|---|
 | **Accès SSH au serveur** | À décider : connexion par un compte personnel avec `sudo` plutôt que par un compte d'administration, et désactivation des redirections SSH inutiles. |
-| **Stockage des sauvegardes hors serveur** | À choisir au déploiement de la prod (étape 10) : stockage S3 compatible, autre machine, etc. |
+| **Stockage des sauvegardes hors serveur** | Décidé : copie chiffrée sur le PC de la mainteneuse (`docs/deploiement.md`). À revoir si l'app grandit (stockage S3 compatible). |

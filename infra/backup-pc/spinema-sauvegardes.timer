@@ -1,0 +1,9 @@
+[Unit]
+Description=Copie des sauvegardes Spinema, toutes les heures quand le PC est allumé
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

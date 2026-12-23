@@ -1,0 +1,8 @@
+[Unit]
+Description=Copie des sauvegardes Spinema sur ce PC
+
+[Service]
+Type=oneshot
+ExecStart=%h/spinema-sauvegardes/bin/pull-backups.sh
+TimeoutStartSec=30min
+Nice=10

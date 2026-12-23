@@ -32,6 +32,8 @@ jobs:
       - run: pnpm test
       - name: Staging access code tests
         run: node --test infra/staging/gate/gate.test.mjs
+      - name: Backup copy tests
+        run: node --test infra/backup-pc/backup-pc.test.mjs
       - run: pnpm build
       - name: Expo doctor
         # Blocking for every check except the exact SDK patch versions: Expo publishes patches
