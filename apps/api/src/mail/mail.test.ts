@@ -56,7 +56,7 @@ describe('templates', () => {
     const waiting = templates.existingAccountEmail({ username: 'Lou', confirmed: false });
     for (const mail of [confirmed, waiting]) {
       expect(mail.text).toContain('ton pseudo est Lou.');
-      expect(mail.text).toContain('Mot de passe oublié ?');
+      expect(mail.text).toContain('Tu as oublié ton mot de passe ?');
       expect(mail.html).toContain('<strong>Lou</strong>');
       expect(mail.html).not.toContain('<a ');
     }
@@ -79,7 +79,7 @@ describe('templates', () => {
       templates.accountDeletedEmail({ username: 'Lou' }),
       templates.existingAccountEmail({ username: 'Lou', confirmed: true }),
     ]) {
-      expect(mail.html).toContain('Tu reçois cet e-mail parce qu');
+      expect(mail.html).toContain('Tu reçois cet e-mail parce que tu ');
       expect(mail.html).toContain('display:none');
       expect(mail.html).toContain(`<title>${mail.subject}</title>`);
     }
