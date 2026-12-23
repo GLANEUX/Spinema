@@ -153,6 +153,42 @@ export function createTemplates(publicUrl: string): MailTemplates {
       return { subject, text, html };
     },
 
+    existingAccountEmail({ username, confirmed }) {
+      const subject = 'Tu as déjà un compte Spinema';
+      const intro =
+        'Quelqu’un, sûrement toi, vient de s’inscrire avec cette adresse. Elle a déjà un compte :';
+      const signIn = confirmed
+        ? 'Ouvre l’app et connecte-toi avec ce pseudo ou avec ton adresse e-mail.'
+        : 'Il attend encore que tu confirmes ton adresse. Connecte-toi dans l’app avec ce pseudo : tu recevras un nouveau lien.';
+      const forgotten =
+        'Mot de passe oublié ? L’écran de connexion te permet d’en choisir un nouveau.';
+      const notYou = confirmed
+        ? 'Ce n’est pas toi ? Ignore ce message, rien ne change sur ton compte.'
+        : 'Ce n’est pas toi ? Ignore ce message : sans confirmation, ce compte sera effacé au bout d’une semaine.';
+      const text = [
+        `Salut ${username},`,
+        '',
+        `${intro} ton pseudo est ${username}.`,
+        signIn,
+        '',
+        forgotten,
+        notYou,
+      ].join('\n');
+      const html = layout(subject, {
+        preview: 'Pas besoin de t’inscrire à nouveau : connecte-toi dans l’app.',
+        greeting: `Salut ${escapeHtml(username)} !`,
+        paragraphs: [
+          `${intro} ton pseudo est <strong>${escapeHtml(username)}</strong>.`,
+          signIn,
+          forgotten,
+        ],
+        note: notYou,
+        reason:
+          'Tu reçois cet e-mail parce qu’une inscription à Spinema vient d’être faite avec cette adresse.',
+      });
+      return { subject, text, html };
+    },
+
     resetPasswordEmail({ username, url }) {
       const subject = 'Choisis un nouveau mot de passe';
       const text = [
