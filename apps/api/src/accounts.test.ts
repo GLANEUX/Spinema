@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { io as connect } from 'socket.io-client';
 import { createDb, eq, schema, type Database } from '@spinema/db';
-import { CLOSED_PATHS, createAuth } from './auth';
+import { APP_SCHEMES, CLOSED_PATHS, createAuth } from './auth';
 import { purgeExpired, purgeUnconfirmed, schedulePurge, UNCONFIRMED_DAYS } from './cleanup';
 import type { Mailer, MailMessage, MailTemplates } from './mail-contract';
 import { buildServer, type ServerDeps } from './server';
@@ -99,12 +99,13 @@ function fresh(overrides: Record<string, unknown> = {}) {
   };
 }
 
-const post = (target: App, url: string, payload: unknown, cookie?: string) =>
+/** Like the app: a request with a session says which variant it comes from. */
+const post = (target: App, url: string, payload: unknown, cookie?: string, origin = 'spinema://') =>
   target.inject({
     method: 'POST',
     url,
     payload: payload as Record<string, unknown>,
-    headers: cookie ? { cookie } : {},
+    headers: cookie ? { cookie, 'expo-origin': origin } : {},
   });
 
 /** The session cookie set by a response, as a `Cookie` header value. */
@@ -331,6 +332,14 @@ describe('password reset', () => {
     expect(res.statusCode).toBe(200);
   });
 
+  it('links back to every variant of the app, and to nothing else', async () => {
+    const ask = (redirectTo: string) =>
+      post(app, '/api/auth/request-password-reset', { email: 'inconnu@example.test', redirectTo });
+    for (const scheme of APP_SCHEMES)
+      expect((await ask(`${scheme}reinitialiser`)).statusCode).toBe(200);
+    expect((await ask('autre-app://reinitialiser')).statusCode).toBe(403);
+  });
+
   it('answers the same for an unknown email', async () => {
     const res = await post(app, '/api/auth/request-password-reset', {
       email: 'inconnu@example.test',
@@ -424,6 +433,15 @@ describe('account deletion', () => {
     const user = await signedUpUser();
     const res = await post(app, '/api/auth/delete-user', {}, user.cookie);
     expect(res.json()).toMatchObject({ code: 'PASSWORD_REQUIRED' });
+  });
+
+  it('answers every variant of the app, and nobody else', async () => {
+    const { cookie } = await signedUpUser();
+    const ask = async (origin: string) =>
+      (await post(app, '/api/auth/delete-user', {}, cookie, origin)).json();
+    for (const scheme of APP_SCHEMES)
+      expect(await ask(scheme)).toMatchObject({ code: 'PASSWORD_REQUIRED' });
+    expect(await ask('https://evil.test')).toMatchObject({ code: 'INVALID_ORIGIN' });
   });
 
   it('deletes everything: account, personal space, blocks both ways, and sends an email', async () => {
