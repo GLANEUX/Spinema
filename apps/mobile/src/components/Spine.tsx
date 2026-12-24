@@ -9,15 +9,12 @@ const LABEL_WIDTH = 26;
 /** A cassette standing on the shelf: its spine with a handwritten label (mockup, « vt »). */
 export function Spine({
   film,
-  seen = false,
   compact = false,
   onPress,
 }: {
   film: FilmSummary;
   /** Shorter, for the machine's reel. */
   compact?: boolean;
-  /** Seen: the label greys and a red « vu » is stamped across (mockup « vt.seen »). */
-  seen?: boolean;
   onPress?: () => void;
 }) {
   // Not all the same height, like real boxes.
@@ -26,7 +23,7 @@ export function Spine({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${film.title}, ${certificationLabel(film.certification)}${seen ? ', vu' : ''}`}
+      accessibilityLabel={`${film.title}, ${certificationLabel(film.certification)}`}
       accessibilityHint={onPress ? 'Ouvre sa fiche' : undefined}
       disabled={!onPress}
       onPress={onPress}
@@ -49,13 +46,7 @@ export function Spine({
         >
           {film.title}
         </Text>
-        {seen ? <View style={styles.dust} /> : null}
       </View>
-      {seen ? (
-        <Text style={styles.stamp} accessible={false}>
-          vu
-        </Text>
-      ) : null}
     </Pressable>
   );
 }
@@ -71,17 +62,6 @@ const styles = StyleSheet.create({
   },
   pulled: { transform: [{ translateY: -12 }, { rotate: '-4deg' }] },
   label: { width: LABEL_WIDTH, overflow: 'hidden' },
-  dust: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(36, 33, 32, 0.45)' },
-  stamp: {
-    position: 'absolute',
-    top: '40%',
-    fontFamily: theme.fonts.feutre,
-    fontSize: 17,
-    color: '#C2392C',
-    transform: [{ rotate: '-70deg' }],
-    textShadowColor: theme.colors.etiquette,
-    textShadowRadius: 2,
-  },
   title: {
     position: 'absolute',
     height: LABEL_WIDTH,

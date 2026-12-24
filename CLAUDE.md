@@ -15,9 +15,11 @@ Spinema : app Android (Expo) + API TypeScript, en monorepo pnpm. Le plan produit
 
 ## Conventions
 
-- Branches : on travaille sur `dev` (branche par défaut, cible des PR) ; `dev` → `preprod` pour une version de test (APK préprod, staging) ; `preprod` → `main` pour la prod. Augmenter `version` dans `apps/mobile/app.config.ts` avant de fusionner dans `main`.
+- Branches : on travaille sur `dev` (branche par défaut, cible des PR) ; `dev` → `preprod` pour une version de test (APK préprod, staging) ; `preprod` → `main` pour la prod. Avant de pousser sur `preprod` ou `main` : choisir `version` dans `apps/mobile/app.config.ts` et décrire la version dans `CHANGELOG.md`.
+- Versions : `V1` pour une vraie sortie, `V1.2` pour des fonctionnalités ou des corrections, `V1.2.53` pour un petit ajout (`docs/deploiement.md`). Pendant la refonte, l'API garde tout ce dont la V0.1 se sert.
 - La logique de tirage, de filtres et de votes vit dans `packages/shared/src/draw.ts`, en fonctions pures testées à 100 %.
 - Les paquets `@spinema/*` exportent leurs sources TypeScript ; l'API les embarque au build (tsup).
 - `node-linker=hoisted` est requis par Expo (Metro).
 - TypeScript reste en 6.0 tant que `typescript-eslint` ne supporte pas la 7.
 - L'interface suit la charte : des objets (télé, magnéto, télécommande, cassettes), pas de cartes ni de petits titres en capitales.
+- Icônes : seulement celles de `apps/mobile/src/components/icons.ts`, et jamais la même pour deux sens.

@@ -32,7 +32,7 @@ Le projet avance par étapes ([PLAN.md §9](PLAN.md)).
 - [ ] **9. Découverte**.
 - [ ] **10. Finitions et v1.0**.
 
-L'app est en **test interne** sur Google Play. Une version de test est installable depuis la release [`preprod-latest`](https://github.com/GLANEUX/Spinema/releases/tag/preprod-latest).
+L'app est en **test interne** sur Google Play. La dernière version de test est installable depuis la release [`preprod-latest`](https://github.com/GLANEUX/Spinema/releases/tag/preprod-latest), et chaque version garde sa page dans les [releases](https://github.com/GLANEUX/Spinema/releases) ([CHANGELOG.md](CHANGELOG.md)).
 
 ## Stack
 
@@ -131,10 +131,10 @@ Couverture minimale des tests : 100 % pour la logique partagée, 90 % pour l'API
 | Branche            | Rôle                                                       | Ce que lance GitHub                                 |
 | ------------------ | ---------------------------------------------------------- | --------------------------------------------------- |
 | `dev` (par défaut) | Le travail courant : toutes les pull requests arrivent ici | Vérifications                                       |
-| `preprod`          | Une version à tester : on y pousse `dev`                   | + déploiement du staging et APK « Spinema préprod » |
-| `main`             | La production : on y pousse `preprod` une fois validée     | + APK et AAB signés, release `v<version>`           |
+| `preprod`          | Une version à tester : on y pousse `dev`                   | + déploiement du staging et APK « Spinema refonte » |
+| `main`             | La production : on y pousse `preprod` une fois validée     | + APK et AAB signés, release `V<version>`           |
 
-Avant de pousser sur `main`, augmenter `version` dans [apps/mobile/app.config.ts](apps/mobile/app.config.ts) : le build refuse une version déjà publiée.
+Avant de pousser sur `preprod` ou `main`, choisir `version` dans [apps/mobile/app.config.ts](apps/mobile/app.config.ts) et la décrire dans [CHANGELOG.md](CHANGELOG.md) : le build refuse une version déjà publiée ([numéros de version](docs/deploiement.md#numéros-de-version)).
 
 Les détails (staging, secrets, clé de signature, sauvegardes) sont dans [docs/deploiement.md](docs/deploiement.md).
 

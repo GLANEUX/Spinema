@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme, tmdbImage, type CollectionSummary, type Film } from '@spinema/shared';
 import { CartonForm } from '../../components/CartonForm';
 import { CertBadge } from '../../components/CertBadge';
+import { Icon } from '../../components/Icon';
 import { Key } from '../../components/Key';
 import { Note } from '../../components/Memo';
 import { TextLink } from '../../components/TextLink';
@@ -120,7 +121,7 @@ export default function FilmPage() {
             onPress={close}
             style={styles.close}
           >
-            <Text style={styles.closeText}>✕</Text>
+            <Icon name="fermer" />
           </Pressable>
           {film ? (
             <Content film={film} />
@@ -306,7 +307,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     elevation: 4,
   },
-  closeText: { fontFamily: theme.fonts.feutre, fontSize: 20, color: c.etiquette },
   state: { gap: 12, paddingTop: 24 },
   loading: {
     paddingVertical: 32,

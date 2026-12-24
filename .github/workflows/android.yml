@@ -2,10 +2,13 @@ name: Android
 
 # Builds the Android app with Gradle (no Expo account needed). Android builds are slow
 # (~25 min), so they only run on the release branches:
-# - push on preprod: "Spinema préprod" APK, published on the "preprod-latest" GitHub pre-release
-# - push on main: production APK + AAB (Play Store), published on the release v<version>
+# - push on preprod: "Spinema refonte" APK, on the pre-release V<version>, kept forever, and on
+#   "preprod-latest", always the newest one
+# - push on main: production APK + AAB (Play Store), on the release V<version>
 # - manual run (Actions > Android > Run workflow) on preprod: same as a push (rebuild after a
 #   variable change). The signing key lives in the "release" environment, open to preprod and main only.
+# The version comes from apps/mobile/app.config.ts and its notes from CHANGELOG.md. A version already
+# published from another commit is refused (docs/deploiement.md, « Numéros de version »).
 on:
   push:
     branches: [preprod, main]
@@ -28,7 +31,7 @@ jobs:
     permissions:
       contents: write
     env:
-      APP_VARIANT: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
+      APP_VARIANT: ${{ github.ref == 'refs/heads/main' && 'production' || 'refonte' }}
       BUILD_NUMBER: ${{ github.run_number }}
       # API addresses are repository variables (Settings > Secrets and variables > Actions > Variables).
       EXPO_PUBLIC_API_URL: ${{ github.ref == 'refs/heads/main' && vars.API_URL_PRODUCTION || vars.API_URL_PREVIEW }}
@@ -49,13 +52,19 @@ jobs:
       - name: App version
         id: version
         working-directory: apps/mobile
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(pnpm exec expo config --type public --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).version))")
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if [ "$APP_VARIANT" = production ] && gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "::error::La version $VERSION est déjà publiée. Augmente 'version' dans apps/mobile/app.config.ts avant de fusionner dans main."
+          # 0.2.0 -> V0.2, 1.0.0 -> V1, 1.2.53 -> V1.2.53
+          TAG="V$(echo "$VERSION" | sed -E 's/(\.0){1,2}$//')"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          PUBLISHED=$(git ls-remote --tags origin "refs/tags/$TAG" | cut -f1)
+          if [ -n "$PUBLISHED" ] && [ "$PUBLISHED" != "$GITHUB_SHA" ]; then
+            echo "::error::La version $TAG est déjà publiée. Augmente 'version' dans apps/mobile/app.config.ts."
+            exit 1
+          fi
+          awk -v title="## $TAG" '/^## /{on=($0==title);next} on' "$GITHUB_WORKSPACE/CHANGELOG.md" > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::Décris la version dans CHANGELOG.md, sous un titre « ## $TAG »."
             exit 1
           fi
 
@@ -84,15 +93,19 @@ jobs:
       - name: Build
         working-directory: apps/mobile/android
         run: |
-          TASKS="assembleRelease"
+          # Test builds leave out the emulators' processors (x86): the APK is much smaller.
+          TASKS="assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a"
           if [ "$APP_VARIANT" = production ]; then TASKS="assembleRelease bundleRelease"; fi
           ./gradlew $TASKS --no-daemon ${{ steps.signing.outputs.args }}
 
       - name: Collect files
         id: files
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           mkdir -p out
-          NAME="spinema-${APP_VARIANT}-v${{ steps.version.outputs.version }}-${BUILD_NUMBER}"
+          NAME="spinema-$TAG"
+          if [ "$APP_VARIANT" != production ]; then NAME="spinema-$APP_VARIANT-$TAG"; fi
           cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "out/$NAME.apk"
           if [ -f apps/mobile/android/app/build/outputs/bundle/release/app-release.aab ]; then
             cp apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "out/$NAME.aab"
@@ -105,15 +118,21 @@ jobs:
           path: out/*
           retention-days: 14
 
-      - name: Publish préprod
+      - name: Publish the test version
         if: github.ref == 'refs/heads/preprod'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION_TAG: ${{ steps.version.outputs.tag }}
         run: |
+          # The page of this version stays: any version can be downloaded again later.
+          gh release view "$VERSION_TAG" >/dev/null 2>&1 || gh release create "$VERSION_TAG" --prerelease \
+            --target "$GITHUB_SHA" --title "Spinema $VERSION_TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "$VERSION_TAG" out/*.apk --clobber
+
           # Not named "preprod": a tag with the branch name makes `git push origin preprod` ambiguous.
           TAG=preprod-latest
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "Spinema préprod" \
-            --notes "Dernière version de test, reconstruite à chaque mise à jour de la branche preprod. Installe le fichier .apk sur ton téléphone."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "Spinema, dernière version de test" \
+            --notes "Installe le fichier .apk sur ton téléphone."
           # Same file under a fixed name: the staging site's /spinema.apk links to it.
           cp out/*.apk out/spinema-preprod.apk
           # Upload first (replacing same-name files), then remove the older builds: if GitHub
@@ -122,11 +141,17 @@ jobs:
           for asset in $(gh release view "$TAG" --json assets --jq '.assets[].name'); do
             [ -e "out/$asset" ] || gh release delete-asset "$TAG" "$asset" -y
           done
-          gh release edit "$TAG" --target "$GITHUB_SHA" --notes "Version de test nº ${BUILD_NUMBER} (commit ${GITHUB_SHA::7}). Installe le fichier .apk sur ton téléphone."
+          gh release edit "$TAG" --target "$GITHUB_SHA" --title "Spinema, dernière version de test" \
+            --notes "C'est la version $VERSION_TAG. Installe le fichier .apk sur ton téléphone."
 
       - name: Publish release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-        run: gh release create "v$VERSION" out/* --target "$GITHUB_SHA" --title "Spinema v$VERSION" --generate-notes
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          # The page may exist already, from the test build of the same commit on preprod.
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease \
+            --target "$GITHUB_SHA" --title "Spinema $TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "$TAG" out/* --clobber
+          gh release edit "$TAG" --prerelease=false --latest

@@ -7,24 +7,41 @@ Comment Spinema passe du code au téléphone : branches, staging, Google Play, s
 ```
 pull request ──► dev ──► preprod ──► main
                   │         │          │
-             vérifications  │          ├─ APK et AAB de prod signés, release v<version>
+             vérifications  │          ├─ APK et AAB de prod signés, release V<version>
                             │          └─ image Docker :main
                             ├─ image Docker :preprod, puis déploiement du staging
-                            └─ APK « Spinema préprod », release preprod-latest
+                            └─ APK « Spinema refonte », releases V<version> et preprod-latest
 ```
 
 - Toutes les modifications passent par une **pull request vers `dev`**, avec la CI verte.
-- **`dev` → `preprod`** quand on veut tester une version : on pousse `dev` sur `preprod`.
-- **`preprod` → `main`** pour la production, après avoir augmenté `version` dans [apps/mobile/app.config.ts](../apps/mobile/app.config.ts).
+- **`dev` → `preprod`** quand on veut tester une version : on choisit son numéro (voir ci-dessous), puis on pousse `dev` sur `preprod`.
+- **`preprod` → `main`** pour la production.
 - Les builds Android prennent environ 25 minutes et ne tournent que sur `preprod` et `main`. Un build manuel sur `preprod` est possible : Actions > Android > Run workflow.
 
-## Les trois variantes de l'app
+## Numéros de version
 
-| Variante      | Nom affiché     | Package                  | Où                                                      |
-| ------------- | --------------- | ------------------------ | ------------------------------------------------------- |
-| développement | Spinema dev     | `fr.spinema.app.dev`     | Expo Go, sur le PC                                      |
-| préprod       | Spinema préprod | `fr.spinema.app.preview` | release `preprod-latest`, s'installe à côté de la vraie |
-| production    | Spinema         | `fr.spinema.app`         | Google Play                                             |
+| Numéro           | Quand                                                  | Exemples |
+| ---------------- | ------------------------------------------------------ | -------- |
+| `V1`, `V2`, `V3` | Une vraie sortie. Avant la première, l'app est en `V0` | `V1`     |
+| `V1.2`, `V2.15`  | Des fonctionnalités ou des corrections de bugs         | `V0.2`   |
+| `V1.2.53`        | Un petit ajout mineur                                  | `V0.2.1` |
+
+- Le numéro s'écrit dans `version` ([apps/mobile/app.config.ts](../apps/mobile/app.config.ts)), toujours en trois chiffres : `0.2.0` donne `V0.2`.
+- Ce que la version apporte s'écrit dans [CHANGELOG.md](../CHANGELOG.md), sous un titre du même nom.
+- Le build crée le tag et la page de téléchargement. **Une page par version, jamais effacée** : on peut réinstaller n'importe laquelle. Il refuse une version déjà publiée depuis un autre commit.
+- Android refuse d'installer une version plus ancienne par-dessus une plus récente : il faut d'abord désinstaller l'app. Les films sont sur le serveur, ils ne sont pas perdus.
+- `v0.1.0`, avec un petit v, est le tout premier build, du 6 novembre 2026. `V0.1` est l'app juste avant la refonte.
+
+## Les variantes de l'app
+
+| Variante      | Nom affiché     | Package                  | Où                                                |
+| ------------- | --------------- | ------------------------ | ------------------------------------------------- |
+| développement | Spinema dev     | `fr.spinema.app.dev`     | Expo Go, sur le PC                                |
+| préprod       | Spinema préprod | `fr.spinema.app.preview` | release `V0.1`, l'app avant la refonte            |
+| refonte       | Spinema refonte | `fr.spinema.app.refonte` | releases `V0.2` et suivantes, et `preprod-latest` |
+| production    | Spinema         | `fr.spinema.app`         | Google Play                                       |
+
+Chaque variante s'installe à côté des autres. Pendant la refonte, « Spinema préprod » (V0.1) et « Spinema refonte » utilisent le même staging et les mêmes comptes : **ne retirer de l'API aucune route ni aucun champ dont la V0.1 se sert**. Une fois la refonte validée, la CI reprend la variante `preview`, qui remplace la V0.1 sur le téléphone, et la variante `refonte` disparaît.
 
 L'adresse de l'API de chaque variante vient des variables GitHub `API_URL_PREVIEW` et `API_URL_PRODUCTION`.
 
@@ -51,7 +68,7 @@ Pour suivre les logs sur le serveur, depuis le dossier de la stack : `docker com
 
 - **Signature** : la clé d'envoi se crée une fois, avec `./scripts/create-android-keystore.sh`. Garder le fichier `.jks` et son mot de passe hors du PC : sans eux, plus de mise à jour possible. Google Play signe ensuite l'app avec sa propre clé (« Signature d'application par Google Play »).
 - **`assetlinks.json`** contient les empreintes des deux clés, pour que les liens d'invitation ouvrent l'app.
-- **Publication** : la release `v<version>` contient le fichier `.aab`, à importer dans la Play Console (test interne, puis test fermé, puis production).
+- **Publication** : la release `V<version>` contient le fichier `.aab`, à importer dans la Play Console (test interne, puis test fermé, puis production).
 
 ## Secrets
 

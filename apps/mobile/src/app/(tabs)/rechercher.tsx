@@ -63,7 +63,7 @@ function shelfCaption(shelf: Shelf): string {
 }
 
 /**
- * « Trouver » (mockup, discover): with nothing typed, a crate of trends or of the catalogue by
+ * « Rechercher »: with nothing typed, a crate of trends or of the catalogue by
  * genre and decade; with a title, a TMDB search. Both scroll forever; add to my « À voir ».
  */
 export default function Find() {
@@ -81,7 +81,7 @@ export default function Find() {
   const [addError, setAddError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
 
-  // What is already on my shelf, again each time the tab comes back.
+  // What is already in my list, again each time the tab comes back.
   useFocusEffect(
     useCallback(() => {
       const ctrl = new AbortController();
@@ -205,10 +205,7 @@ export default function Find() {
   );
 
   return (
-    <TabScreen
-      title="Trouver des films"
-      subtitle="Ajoute-les à ton étagère pour pouvoir les piocher."
-    >
+    <TabScreen title="On cherche quoi ?" subtitle="Ajoute un film : il ira dans « À voir ».">
       <View style={styles.searchWrap}>
         <TextInput
           value={query}
@@ -223,7 +220,9 @@ export default function Find() {
       </View>
       {error || addError ? (
         <View style={styles.note}>
-          <Note tone="error">{error ?? addError}</Note>
+          <Note tone="error" on="wall">
+            {error ?? addError}
+          </Note>
           {error ? <Key label="Réessayer" tone="dark" onPress={retry} /> : null}
         </View>
       ) : null}
@@ -264,7 +263,7 @@ export default function Find() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
-                  added ? `${item.title} est sur ton étagère` : `Ajouter ${item.title}`
+                  added ? `${item.title} est dans « À voir »` : `Ajouter ${item.title}`
                 }
                 accessibilityState={{ disabled: added }}
                 disabled={added}

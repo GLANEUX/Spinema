@@ -36,7 +36,7 @@ Spinema est un projet personnel, maintenu sur le temps libre : ces délais sont 
 
 | Version                                     | Correctifs de sécurité |
 | ------------------------------------------- | ---------------------- |
-| Dernière release `v<version>` (Google Play) | oui                    |
+| Dernière release `V<version>` (Google Play) | oui                    |
 | Version de test `preprod-latest`            | oui                    |
 | Versions plus anciennes                     | non : mettre à jour    |
 

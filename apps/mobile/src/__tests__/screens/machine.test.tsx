@@ -79,7 +79,7 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 async function draw() {
-  await press('▶ Piocher une cassette');
+  await press('Piocher un film');
   return screen.findByText('Touche l’écran pour sa fiche.');
 }
 
@@ -90,21 +90,21 @@ describe('Machine', () => {
     expect(screen.getByText('Rien à l’affiche.')).toBeTruthy();
   });
 
-  it('sends to « Trouver » when the shelf is empty', async () => {
+  it('sends to « Rechercher » when the list is empty', async () => {
     api.getMachine.mockResolvedValue({ age: 30, films: [] });
     await render(<Machine />);
-    expect(await screen.findByText(/Ton étagère est vide/)).toBeTruthy();
+    expect(await screen.findByText(/Tu n’as pas encore de film à voir/)).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: '▶ Piocher une cassette' }).props.accessibilityState,
+      screen.getByRole('button', { name: 'Piocher un film' }).props.accessibilityState,
     ).toMatchObject({ disabled: true });
-    await press('Trouver des films');
-    expect(router.navigate).toHaveBeenCalledWith('/trouver');
+    await press('Rechercher des films');
+    expect(router.navigate).toHaveBeenCalledWith('/rechercher');
   });
 
   it('needs two cassettes', async () => {
     api.getMachine.mockResolvedValue({ age: 30, films: [film(1), film(2, { seen: true })] });
     await render(<Machine />);
-    expect(await screen.findByText(/Il faut au moins 2 cassettes/)).toBeTruthy();
+    expect(await screen.findByText(/Il faut au moins 2 films/)).toBeTruthy();
   });
 
   it('draws a film, keeps it and puts it « À l’affiche »', async () => {
@@ -113,10 +113,10 @@ describe('Machine', () => {
     await draw();
     expect(screen.getByRole('button', { name: 'Film 1 : ouvrir la fiche' })).toBeTruthy();
     api.showFilm.mockRejectedValueOnce(new films.FilmsError(films.OFFLINE, 0));
-    await press('▶ On garde');
+    await press('On garde');
     expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
     api.showFilm.mockResolvedValueOnce(showing(film(1)));
-    await press('▶ On garde');
+    await press('On garde');
     expect(api.showFilm).toHaveBeenLastCalledWith(1);
     expect(await screen.findByText('▶ PLAY')).toBeTruthy();
     expect(screen.queryByText('Touche l’écran pour sa fiche.')).toBeNull();
@@ -129,10 +129,10 @@ describe('Machine', () => {
     await render(<Machine />);
     await screen.findByText('▶ PLAY');
     await draw();
-    await press('◀◀ Rembobiner');
+    await press('Un autre');
     expect(await screen.findByText('Touche l’écran pour sa fiche.')).toBeTruthy();
     const alert = jest.spyOn(Alert, 'alert');
-    await press('▶ On garde');
+    await press('On garde');
     expect(alert.mock.calls[0]![0]).toBe('Remplacer « Film 2 » ?');
     api.showFilm.mockResolvedValueOnce(showing(film(1)));
     await act(async () => alert.mock.calls[0]![2]![1]!.onPress!());
@@ -229,6 +229,22 @@ describe('Machine', () => {
     await press('Réessayer');
     expect(await screen.findByText('02 K7')).toBeTruthy();
     expect(screen.queryByText(films.OFFLINE)).toBeNull();
+  });
+
+  it('follows the phone when animations are turned off', async () => {
+    const remove = jest.fn();
+    const listen = jest
+      .spyOn(AccessibilityInfo, 'addEventListener')
+      .mockReturnValue({ remove } as never);
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockRejectedValue(new Error('no'));
+    const { unmount } = await render(<Machine />);
+    await screen.findByText('02 K7');
+    const [event, change] = listen.mock.calls[0] as unknown as [string, (on: boolean) => void];
+    expect(event).toBe('reduceMotionChanged');
+    await act(() => change(true));
+    await draw();
+    await unmount();
+    expect(remove).toHaveBeenCalled();
   });
 
   it('says it is loading, and reads the VCR in French', async () => {

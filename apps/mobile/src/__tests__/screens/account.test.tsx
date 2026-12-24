@@ -112,7 +112,7 @@ describe('Moi', () => {
     auth.deleteUser.mockResolvedValueOnce({ data: { success: true }, error: null });
     await render(<Me />);
     await press('Supprimer mon compte');
-    expect(screen.getByText(/ton étagère, tes collections et tes films vus/)).toBeTruthy();
+    expect(screen.getByText(/tes films à voir, tes cartons et tes films vus/)).toBeTruthy();
     await press('Supprimer définitivement');
     expect(screen.getByText('Tape ton mot de passe pour confirmer.')).toBeTruthy();
     expect(auth.deleteUser).not.toHaveBeenCalled();

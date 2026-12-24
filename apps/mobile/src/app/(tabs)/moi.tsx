@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { theme } from '@spinema/shared';
 import { Key } from '../../components/Key';
 import { Field } from '../../components/Field';
@@ -10,6 +11,7 @@ import { Wall } from '../../components/Wall';
 import { authClient } from '../../lib/auth';
 import { attempt } from '../../lib/authErrors';
 import { loadSound, saveSound } from '../../lib/settings';
+import { versionName } from '../../lib/variant';
 
 /** « Moi » (mockup, profile): member card, settings memo, sign-out and account deletion. */
 export default function Me() {
@@ -59,6 +61,8 @@ export default function Me() {
         <Text style={styles.email}>{user?.email}</Text>
       </View>
 
+      <Key label="Mes films déjà vus" icon="vu" tone="dark" onPress={() => router.push('/vus')} />
+
       <Memo title="Réglages">
         <Toggle
           label="Effets sonores"
@@ -73,7 +77,7 @@ export default function Me() {
         <Memo title="Supprimer mon compte" tilt={-0.6}>
           <Note>C’est définitif. Seront supprimés :</Note>
           <Note>· ton compte : e-mail, pseudo, mot de passe, date de naissance ;</Note>
-          <Note>· ton étagère, tes collections et tes films vus.</Note>
+          <Note>· tes films à voir, tes cartons et tes films vus.</Note>
           <Field
             label="Ton mot de passe, pour confirmer"
             value={password}
@@ -101,8 +105,18 @@ export default function Me() {
         </Memo>
       ) : (
         <View style={styles.account}>
-          {error && <Note tone="error">{error}</Note>}
-          <Key label="Se déconnecter" tone="dark" onPress={() => void signOut()} busy={busy} />
+          {error && (
+            <Note tone="error" on="wall">
+              {error}
+            </Note>
+          )}
+          <Key
+            label="Se déconnecter"
+            icon="partir"
+            tone="dark"
+            onPress={() => void signOut()}
+            busy={busy}
+          />
           <Key
             label="Supprimer mon compte"
             tone="red"
@@ -115,6 +129,7 @@ export default function Me() {
       )}
 
       <Memo title="À propos" tilt={0.5}>
+        <Note>Spinema {versionName}</Note>
         <Note>
           Les fiches, affiches et bandes-annonces viennent de TMDB. Spinema utilise l’API TMDB sans
           être approuvé ni certifié par TMDB.

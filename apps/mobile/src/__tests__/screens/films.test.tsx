@@ -3,8 +3,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Film, FilmSummary } from '@spinema/shared';
 import * as films from '../../lib/films';
-import Find from '../../app/(tabs)/trouver';
-import Shelf from '../../app/(tabs)/etagere';
+import Find from '../../app/(tabs)/rechercher';
+import ToSee from '../../app/(tabs)/a-voir';
+import Categories from '../../app/(tabs)/categories';
+import Seen from '../../app/vus';
 import FilmPage from '../../app/film/[id]';
 import CartonPage from '../../app/carton/[id]';
 
@@ -110,7 +112,7 @@ beforeEach(() => {
   api.getCategories.mockResolvedValue([]);
 });
 
-describe('Trouver', () => {
+describe('Rechercher', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     api.discoverFilms.mockResolvedValue({ page: 1, totalPages: 1, results: [summary(9)] });
@@ -132,7 +134,7 @@ describe('Trouver', () => {
     await act(() => jest.advanceTimersByTimeAsync(500));
     expect(api.searchFilms).toHaveBeenCalledWith('cor', 1, expect.anything());
     expect(screen.getByText('2+ trouvés')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Film 2 est sur ton étagère' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Film 2 est dans « À voir »' })).toBeTruthy();
     await fireEvent(screen.getByTestId('results'), 'endReached');
     expect(api.searchFilms).toHaveBeenLastCalledWith('cor', 2, expect.anything());
     expect(screen.getByText('3 trouvés')).toBeTruthy();
@@ -222,7 +224,7 @@ describe('Trouver', () => {
     expect(screen.getByRole('button', { name: 'Ajouter Film 1' })).toBeTruthy();
     api.addToMyList.mockResolvedValueOnce({ film: summary(1) });
     await press('Ajouter Film 1');
-    expect(screen.getByRole('button', { name: 'Film 1 est sur ton étagère' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Film 1 est dans « À voir »' })).toBeTruthy();
   });
 
   it('says when nothing is found, or when the catalogue is down', async () => {
@@ -313,61 +315,83 @@ describe('Fiche film', () => {
   });
 });
 
-describe('Étagère', () => {
+const listed = (tmdbId: number, seen = false) => ({ ...summary(tmdbId), addedAt: '', seen });
+
+describe('À voir', () => {
   it('invites to find films when empty', async () => {
-    await render(<Shelf />);
-    expect(await screen.findByText('Ton étagère est vide')).toBeTruthy();
-    await press('Trouver des films');
-    expect(router.navigate).toHaveBeenCalledWith('/trouver');
+    await render(<ToSee />);
+    expect(await screen.findByText('Je dors, réveille-moi')).toBeTruthy();
+    await press('Rechercher des films');
+    expect(router.navigate).toHaveBeenCalledWith('/rechercher');
   });
 
-  it('stands the films on planks and opens them', async () => {
-    api.getMyList.mockResolvedValue(
-      Array.from({ length: 12 }, (_, i) => ({ ...summary(i + 1), addedAt: '' })),
-    );
-    await render(<Shelf />);
-    expect(
-      await screen.findByText('12 cassettes à voir · touche-en une pour sa fiche'),
-    ).toBeTruthy();
+  it('says it is loading', async () => {
+    api.getMyList.mockReturnValue(new Promise(() => {}));
+    await render(<ToSee />);
+    expect(screen.getByText('Je range tes films…')).toBeTruthy();
+  });
+
+  it('stands the films to see on planks, without those already seen, and opens them', async () => {
+    api.getMyList.mockResolvedValue([
+      ...Array.from({ length: 12 }, (_, i) => listed(i + 1)),
+      listed(13, true),
+    ]);
+    await render(<ToSee />);
+    expect(await screen.findByText('12 films, touche une cassette pour sa fiche')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Film 13/ })).toBeNull();
     await press('Film 5, Tous publics');
     expect(router.push).toHaveBeenCalledWith('/film/5');
   });
 
-  it('shows an error, and reloads when pulled', async () => {
+  it('shows an error, and reloads when asked or pulled', async () => {
     api.getMyList.mockRejectedValueOnce(new films.FilmsError(films.OFFLINE, 0));
-    await render(<Shelf />);
+    await render(<ToSee />);
     expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
-    api.getMyList.mockResolvedValueOnce([{ ...summary(1), addedAt: '' }]);
+    api.getMyList.mockResolvedValueOnce([listed(1)]);
+    await press('Réessayer');
+    expect(await screen.findByText('1 film, touche une cassette pour sa fiche')).toBeTruthy();
+    expect(screen.queryByText(films.OFFLINE)).toBeNull();
+    api.getMyList.mockResolvedValueOnce([listed(1), listed(2)]);
     // Pull to refresh: what the RefreshControl calls.
     const shelf = screen.getByTestId('shelf');
     await act(() => shelf.props.refreshControl.props.onRefresh());
-    expect(await screen.findByText('1 cassette à voir · touche-en une pour sa fiche')).toBeTruthy();
-    expect(screen.queryByText(films.OFFLINE)).toBeNull();
+    expect(await screen.findByText('2 films, touche une cassette pour sa fiche')).toBeTruthy();
   });
 });
 
-describe('Étagère rangée', () => {
-  const listed = (tmdbId: number, seen = false) => ({ ...summary(tmdbId), addedAt: '', seen });
-
-  it('puts seen films on the « Déjà vus » plank, apart from those to see', async () => {
-    api.getMyList.mockResolvedValue([listed(1), listed(2, true)]);
+describe('Déjà vus', () => {
+  it('shows the films I saw, and goes back to « Moi »', async () => {
     api.getSeen.mockResolvedValue([{ ...summary(2), seen: true, seenAt: '' }]);
-    await render(<Shelf />);
-    expect(await screen.findByText('1 cassette à voir · touche-en une pour sa fiche')).toBeTruthy();
-    expect(screen.getByText('Déjà vus · 1')).toBeTruthy();
-    await press('Film 2, Tous publics, vu');
+    await render(<Seen />);
+    expect(await screen.findByText('1 film')).toBeTruthy();
+    await press('Film 2, Tous publics');
     expect(router.push).toHaveBeenCalledWith('/film/2');
-    expect(screen.getByRole('button', { name: 'Film 1, Tous publics' })).toBeTruthy();
+    await press('Retour à Moi');
+    expect(router.back).toHaveBeenCalled();
+    (router.canGoBack as jest.Mock).mockReturnValueOnce(false);
+    await press('Retour à Moi');
+    expect(router.replace).toHaveBeenCalledWith('/moi');
   });
 
-  it('sorts the films to see in boxes by the chosen criterion', async () => {
-    api.getMyList.mockResolvedValue([listed(1), listed(2)]);
+  it('explains how a film gets there, or why it cannot load', async () => {
+    api.getSeen.mockRejectedValueOnce(new films.FilmsError(films.OFFLINE, 0));
+    await render(<Seen />);
+    expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
+    await press('Réessayer');
+    expect(await screen.findByText('Rien vu pour l’instant')).toBeTruthy();
+    await press('Aller à mes films à voir');
+    expect(router.navigate).toHaveBeenCalledWith('/a-voir');
+  });
+});
+
+describe('Catégories', () => {
+  it('sorts the films to see in automatic boxes by the chosen criterion', async () => {
     api.getCategories.mockResolvedValue([
       { key: 'genre:27', criterion: 'genre', label: 'Horreur', tmdbIds: [1, 2] },
       { key: 'epoque:1980', criterion: 'epoque', label: 'Années 80', tmdbIds: [1] },
     ]);
-    await render(<Shelf />);
-    await screen.findByText('2 cassettes à voir · touche-en une pour sa fiche');
+    await render(<Categories />);
+    await screen.findByText('Un premier carton ?');
     await press('époques');
     expect(screen.getByRole('button', { name: 'Années 80, 1 film' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Horreur, 2 films' })).toBeNull();
@@ -377,16 +401,17 @@ describe('Étagère rangée', () => {
       pathname: '/carton/[id]',
       params: { id: 'auto', key: 'genre:27' },
     });
-    await press('étagère');
-    expect(screen.getByRole('button', { name: 'Film 1, Tous publics' })).toBeTruthy();
+    await press('langues');
+    expect(screen.getByText(/Rien à ranger ici pour l’instant/)).toBeTruthy();
   });
 
   it('shows my boxes and makes a new one', async () => {
     api.getCollections.mockResolvedValue([{ id: 'c1', name: 'DVD', tmdbIds: [1, 2, 3] }]);
-    await render(<Shelf />);
+    await render(<Categories />);
+    await screen.findByText('DVD');
     await press('DVD, 3 films');
     expect(router.push).toHaveBeenLastCalledWith('/carton/c1');
-    await press('+ nouveau carton');
+    await press('Nouveau carton');
     await press('Ranger ce carton');
     expect(screen.getByText('Donne un nom au carton.')).toBeTruthy();
     api.createCollection.mockRejectedValueOnce(
@@ -401,9 +426,26 @@ describe('Étagère rangée', () => {
     expect(api.createCollection).toHaveBeenLastCalledWith('Doudous');
     expect(router.push).toHaveBeenLastCalledWith('/carton/c2');
     expect(await screen.findByRole('button', { name: 'Doudous, 0 film' })).toBeTruthy();
-    await press('+ nouveau carton');
+    await press('Nouveau carton');
     await fireEvent.press(screen.getByRole('link', { name: 'Annuler' }));
     expect(screen.queryByLabelText('Nom du carton')).toBeNull();
+  });
+
+  it('says it is loading', async () => {
+    api.getCollections.mockReturnValue(new Promise(() => {}));
+    await render(<Categories />);
+    expect(screen.getByText('Je sors les cartons…')).toBeTruthy();
+  });
+
+  it('makes the very first box, and says when the boxes cannot load', async () => {
+    api.getCollections.mockRejectedValueOnce(new films.FilmsError(films.OFFLINE, 0));
+    await render(<Categories />);
+    expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
+    const boxes = screen.getByTestId('boxes');
+    await act(() => boxes.props.refreshControl.props.onRefresh());
+    expect(await screen.findByText('Un premier carton ?')).toBeTruthy();
+    await press('Nouveau carton');
+    expect(screen.getByLabelText('Nom du carton')).toBeTruthy();
   });
 });
 
@@ -517,7 +559,7 @@ describe('Carton ouvert', () => {
     expect(screen.queryByRole('link', { name: 'Renommer' })).toBeNull();
     (router.canGoBack as jest.Mock).mockReturnValueOnce(false);
     await fireEvent.press(screen.getByRole('link', { name: 'Refermer le carton' }));
-    expect(router.replace).toHaveBeenCalledWith('/etagere');
+    expect(router.replace).toHaveBeenCalledWith('/categories');
   });
 
   it('says when a box is empty or gone, and retries', async () => {

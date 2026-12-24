@@ -30,7 +30,7 @@ Référence commune pour l'API, les e-mails et l'app. Les règles de sécurité 
 | Déconnexion           | `POST /api/auth/sign-out`                                                                   |                                                                                                                                                                                                                                            |
 | Suppression du compte | `POST /api/auth/delete-user` `{ password }`                                                 | supprime tout (voir PLAN.md §1 _Cycle de vie_)                                                                                                                                                                                             |
 
-**Schémas de l'app** (liens profonds), selon la variante : `spinema` (prod), `spinema-preview` (préprod), `spinema-development` (dev). Ils sont dans `trustedOrigins`.
+**Schémas de l'app** (liens profonds), selon la variante : `spinema` (prod), `spinema-preview` (préprod), `spinema-refonte` (refonte), `spinema-development` (dev). Ils sont dans `trustedOrigins`.
 
 **Routes fermées** : celles que l'app n'utilise pas répondent 404 (`CLOSED_PATHS` dans `apps/api/src/auth.ts`) : modifier le profil, l'e-mail ou le mot de passe depuis une session, vérifier un mot de passe, comptes sociaux. En ouvrir une demande son écran, ses limites et ses tests.
 

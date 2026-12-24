@@ -1,5 +1,19 @@
 # Reste à faire
 
+## Refonte de l'app (V0.2)
+
+Toutes les pages sont dessinées et choisies. Une PR par étape, l'app marche à chacune.
+
+- [x] Le socle : icônes, Bobine, cinq onglets, textes et touches plus lisibles, ouverture sans attendre le réseau
+- [ ] À voir et la fiche film : affiches ou tranches couchées, « Trier », ticket avec « Annuler », « Où le regarder »
+- [ ] Catégories : nouveaux cartons, rangements automatiques
+- [ ] Piocher : télé et magnéto, piocher dans la liste, un carton ou au hasard
+- [ ] Rechercher et « Pour toi » : vidéo-club, filtres, « J'ai aimé / Pas pour moi », recommandations
+- [ ] Moi : la cassette, déjà vus, réglages, compte
+- [ ] Accueil, visite guidée, aide de Bobine, connexion
+- [ ] Vérification finale : lecteur d'écran, grands textes, vitesse, sur un vrai téléphone
+- [ ] La refonte reprend la variante préprod et remplace la V0.1
+
 ## Étape 1 : socle (en cours)
 
 - [x] Monorepo pnpm + Turborepo, TypeScript, ESLint, Prettier
@@ -14,8 +28,8 @@
 - [x] Tester l'app sur le Galaxy A56 avec Expo Go (WSL en réseau « mirrored »)
 - [x] Staging : stack [infra/staging](infra/staging), job CI « Deploy staging » sur `preprod` (clé SSH limitée à `deploy.sh`)
 - [x] Staging en HTTPS, page web et API (`setup-staging-server.sh <domaine>`)
-- [x] Variantes de l'app : dev (Expo Go), préprod (« Spinema préprod », installable à côté), prod
-- [x] Branches `dev` / `preprod` / `main` ; build Android avec Gradle seulement sur `preprod` (APK préprod) et `main` (APK + AAB, release `v<version>`)
+- [x] Variantes de l'app : dev (Expo Go), préprod (« Spinema préprod », installable à côté), refonte (« Spinema refonte », à côté aussi), prod
+- [x] Branches `dev` / `preprod` / `main` ; build Android avec Gradle seulement sur `preprod` (APK de test) et `main` (APK + AAB) ; une page par version, jamais effacée
 - [x] Clé de signature créée (`~/spinema-upload.jks`), secrets GitHub en place, empreinte dans `assetlinks.json`
 - [ ] Variables GitHub `API_URL_PREVIEW` et `API_URL_PRODUCTION` (adresses de l'API staging et prod)
 - [ ] Play Console : créer l'app `fr.spinema.app`, envoyer le premier AAB à la main en test interne

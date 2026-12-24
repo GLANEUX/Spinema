@@ -16,8 +16,13 @@ import {
 import type { Env } from './env';
 import type { Mailer, MailTemplates } from './mail-contract';
 
-/** Deep-link schemes of the three app variants (apps/mobile/app.config.ts). */
-export const APP_SCHEMES = ['spinema://', 'spinema-preview://', 'spinema-development://'];
+/** Deep-link schemes of the app variants (apps/mobile/app.config.ts). */
+export const APP_SCHEMES = [
+  'spinema://',
+  'spinema-preview://',
+  'spinema-refonte://',
+  'spinema-development://',
+];
 
 /**
  * Header carrying the visitor's address to Better Auth. The Fastify bridge sets it from
@@ -216,6 +221,9 @@ export function authOptions({ db, env, mailer, templates, rateLimit = true }: Au
       },
     },
     advanced: {
+      // Links only lead back to our own addresses. Better Auth drops this check by itself under test:
+      // said here, the tests see what production does.
+      disableOriginCheck: false,
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
       // E-mails leave after the answer: waiting for the mail server would make the answer slower for
       // addresses that have an account, and tell who is registered. Better Auth logs the failures.

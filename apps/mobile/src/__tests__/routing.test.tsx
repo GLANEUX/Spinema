@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Text } from 'react-native';
-import { act, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { authClient } from '../lib/auth';
 import RootLayout from '../app/_layout';
@@ -18,10 +18,12 @@ const routes = {
   _layout: RootLayout,
   '(tabs)/_layout': TabsLayout,
   '(tabs)/index': page('index'),
-  '(tabs)/etagere': page('etagere'),
-  '(tabs)/trouver': page('trouver'),
+  '(tabs)/a-voir': page('a-voir'),
+  '(tabs)/categories': page('categories'),
+  '(tabs)/rechercher': page('rechercher'),
   '(tabs)/moi': page('moi'),
   'film/[id]': page('film'),
+  vus: page('vus'),
   reinitialiser: page('reinitialiser'),
   connexion: page('connexion'),
   inscription: page('inscription'),
@@ -40,8 +42,11 @@ describe('navigation guard', () => {
     ['/', true, 'index'],
     ['/connexion?verifie=1', true, 'index'],
     ['/inscription', true, 'index'],
-    ['/etagere', true, 'etagere'],
-    ['/trouver', true, 'trouver'],
+    ['/a-voir', true, 'a-voir'],
+    ['/categories', true, 'categories'],
+    ['/rechercher', true, 'rechercher'],
+    ['/vus', false, 'connexion'],
+    ['/vus', true, 'vus'],
     ['/moi', true, 'moi'],
     ['/film/12', true, 'film'],
     // The reset link works either way.
@@ -52,6 +57,61 @@ describe('navigation guard', () => {
     await renderRouter(routes, { initialUrl: url });
     expect(screen.getByText(`écran ${expected}`)).toBeTruthy();
     expect(screen.queryByText(/unmatched/i)).toBeNull();
+  });
+});
+
+describe('tabs', () => {
+  it('shows the five tabs in order, « Piocher » in the middle, and moves between them', async () => {
+    useSession.mockReturnValue({ data: { user: {} }, isPending: false });
+    await renderRouter(routes, { initialUrl: '/' });
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((tab) => tab.props.accessibilityLabel)).toEqual([
+      'À voir',
+      'Catégories',
+      'Piocher',
+      'Rechercher',
+      'Moi',
+    ]);
+    expect(tabs[2]!.props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(tabs[0]!);
+    expect(screen.getByText('écran a-voir')).toBeTruthy();
+    expect(screen.getAllByRole('tab')[0]!.props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+  });
+});
+
+describe('start', () => {
+  const user = { user: {} };
+
+  it('opens at once with the session kept on the phone, while the API is asked', async () => {
+    useSession.mockReturnValue({ data: user, isPending: true });
+    await renderRouter(routes, { initialUrl: '/' });
+    expect(screen.getByText('écran index')).toBeTruthy();
+  });
+
+  it('waits for the API when no session is kept', async () => {
+    useSession.mockReturnValue({ data: null, isPending: true });
+    await renderRouter(routes, { initialUrl: '/' });
+    expect(screen.queryByText(/écran/)).toBeNull();
+  });
+
+  it('goes back to the sign-in screen when the kept session is over', async () => {
+    let state: { data: typeof user | null; isPending: boolean } = { data: user, isPending: true };
+    const listeners = new Set<() => void>();
+    useSession.mockImplementation(() =>
+      useSyncExternalStore(
+        (l) => (listeners.add(l), () => listeners.delete(l)),
+        () => state,
+      ),
+    );
+    await renderRouter(routes, { initialUrl: '/moi' });
+    expect(screen.getByText('écran moi')).toBeTruthy();
+    await act(() => {
+      state = { data: null, isPending: false };
+      listeners.forEach((l) => l());
+    });
+    expect(screen.getByText('écran connexion')).toBeTruthy();
   });
 });
 
