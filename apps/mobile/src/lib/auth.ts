@@ -6,8 +6,8 @@ import { expoClient } from '@better-auth/expo/client';
 import { API_URL } from './api';
 
 /**
- * Deep link scheme of the running variant (app.config.ts): spinema, spinema-preview or
- * spinema-development. Used for the links in the e-mails (docs/comptes.md).
+ * Deep link scheme of the running variant (app.config.ts): spinema, spinema-preview,
+ * spinema-refonte or spinema-development. Used for the links in the e-mails (docs/comptes.md).
  */
 export const scheme = (Constants.expoConfig?.scheme as string | undefined) ?? 'spinema';
 
