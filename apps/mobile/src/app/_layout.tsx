@@ -63,6 +63,8 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: 'transparent' },
             }}
           />
+          <Stack.Screen name="carton/nouveau" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="carton/ajouter" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="carton/[id]" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="vus" />
         </Stack.Protected>

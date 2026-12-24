@@ -59,7 +59,7 @@ export function parseSettings(raw: unknown): MachineSettings {
   };
 }
 
-/** The films of the chosen source; a box that no longer exists falls back to « À voir ». */
+/** The films of the chosen source. */
 export function sourceFilms(films: readonly MachineFilm[], source: Source): MachineFilm[] {
   if (source.kind === 'carton' && films.some((f) => f.collectionIds.includes(source.id)))
     return films.filter((f) => f.collectionIds.includes(source.id));

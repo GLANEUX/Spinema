@@ -63,7 +63,7 @@ export default function Machine() {
   const [boxes, setBoxes] = useState<CollectionSummary[]>([]);
   const [nowShowing, setNowShowing] = useState<NowShowing | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [settings, setSettings] = useState<MachineSettings>(DEFAULT_SETTINGS);
+  const [saved, setSaved] = useState<MachineSettings>(DEFAULT_SETTINGS);
   const [soundOn, setSoundOn] = useState(true);
   const reduceMotion = useReduceMotion();
   const [remote, setRemote] = useState(false);
@@ -75,12 +75,12 @@ export default function Machine() {
   const [refreshing, setRefreshing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    void loadMachineSettings().then((raw) => setSettings(parseSettings(raw)));
-    return () => {
+  useEffect(
+    () => () => {
       if (timer.current) clearTimeout(timer.current);
-    };
-  }, []);
+    },
+    [],
+  );
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -98,14 +98,27 @@ export default function Machine() {
     }
   }, []);
 
-  // Again each time the tab comes back: films and boxes change elsewhere; so may the sound setting.
+  // Again each time the tab comes back: films, boxes and the sound setting change elsewhere, and
+  // « Piocher dans ce carton » changes where the machine draws from.
   useFocusEffect(
     useCallback(() => {
       const ctrl = new AbortController();
       void load(ctrl.signal);
       void loadSound().then(setSoundOn);
+      void loadMachineSettings().then((raw) => setSaved(parseSettings(raw)));
       return () => ctrl.abort();
     }, [load]),
+  );
+
+  const { source } = saved;
+  const from = source.kind === 'carton' ? boxes.find((box) => box.id === source.id) : undefined;
+  // A box thrown away since: back to the whole list.
+  const settings = useMemo<MachineSettings>(
+    () =>
+      setup && saved.source.kind === 'carton' && !from
+        ? { ...saved, source: DEFAULT_SETTINGS.source }
+        : saved,
+    [saved, setup, from],
   );
 
   const pool = useMemo(
@@ -114,7 +127,7 @@ export default function Machine() {
   );
 
   function changeSettings(next: MachineSettings) {
-    setSettings(next);
+    setSaved(next);
     void saveMachineSettings(next);
   }
 
@@ -328,6 +341,7 @@ export default function Machine() {
           }
           onPress={pull}
         />
+        {from ? <Text style={styles.hand}>Je pioche dans « {from.name} ».</Text> : null}
         {empty ? (
           <>
             <Text style={styles.hand}>

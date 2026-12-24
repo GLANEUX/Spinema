@@ -53,7 +53,7 @@ export default function Seen() {
               <Key
                 label="Aller à mes films à voir"
                 icon="avoir"
-                onPress={() => router.navigate('/a-voir')}
+                onPress={() => router.dismissTo('/a-voir')}
               />
             </Empty>
           ) : undefined

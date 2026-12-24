@@ -7,16 +7,23 @@ import { useReduceMotion } from '../lib/useReduceMotion';
 import { LyingBox } from './LyingBox';
 import { Poster } from './Poster';
 
-const SIDE = 16;
-const GAP = 14;
+export const SIDE = 16;
+export const GAP = 14;
 /** The narrowest poster whose corner still holds « Aujourd’hui ». */
 const MIN_POSTER = 96;
 
 /** Cut a list into shelf rows. */
-function rows<T>(items: T[], perRow: number): T[][] {
+export function inRows<T>(items: T[], perRow: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += perRow) out.push(items.slice(i, i + perRow));
   return out;
+}
+
+/** How many posters stand side by side on this phone, and how wide they are. */
+export function usePosterGrid() {
+  const inner = useWindowDimensions().width - SIDE * 2;
+  const perRow = Math.max(2, Math.floor((inner + GAP) / (MIN_POSTER + GAP)));
+  return { perRow, poster: (inner - GAP * (perRow - 1)) / perRow };
 }
 
 /**
@@ -32,6 +39,8 @@ export function FilmShelf<T extends FilmSummary>({
   refreshing,
   onRefresh,
   header,
+  footer,
+  bare = false,
 }: {
   films: T[];
   lying?: boolean;
@@ -44,24 +53,27 @@ export function FilmShelf<T extends FilmSummary>({
   refreshing: boolean;
   onRefresh: () => void;
   header?: ReactElement;
+  footer?: ReactElement;
+  /** In a box there is no wood under the posters. */
+  bare?: boolean;
 }) {
-  const { width } = useWindowDimensions();
+  const { perRow, poster } = usePosterGrid();
   const still = useReduceMotion();
   const large = useLargeText();
-  const inner = width - SIDE * 2;
-  const perRow = Math.max(2, Math.floor((inner + GAP) / (MIN_POSTER + GAP)));
-  const poster = (inner - GAP * (perRow - 1)) / perRow;
   return (
     <FlatList
       // Another layout starts again from the top.
       key={lying ? 'pile' : `planches-${perRow}`}
       testID="shelf"
-      data={rows(films, lying ? 1 : perRow)}
+      data={inRows(films, lying ? 1 : perRow)}
       keyExtractor={(row) => String(row[0]?.tmdbId)}
       initialNumToRender={lying ? 10 : 4}
       windowSize={7}
+      // The name of a box is typed above the films: its keys work with the keyboard open.
+      keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.page}
       ListHeaderComponent={header ? <View style={styles.header}>{header}</View> : undefined}
+      ListFooterComponent={footer ? <View style={styles.header}>{footer}</View> : undefined}
       renderItem={({ item: row }) =>
         lying ? (
           <View style={styles.lying}>
@@ -92,7 +104,7 @@ export function FilmShelf<T extends FilmSummary>({
                 />
               ))}
             </View>
-            <View style={styles.board} />
+            {bare ? null : <View style={styles.board} />}
           </View>
         )
       }

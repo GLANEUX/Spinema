@@ -1,7 +1,7 @@
 import type {
+  AutoBox,
   DecadeKey,
   DiscoverList,
-  Category,
   CollectionSummary,
   Film,
   FilmSearch,
@@ -173,11 +173,12 @@ export const COLLECTION_NAME_MAX = 40;
 export const getCollections = async (signal?: AbortSignal) =>
   (await request<{ collections: CollectionSummary[] }>('/me/collections', { signal })).collections;
 
-export const createCollection = async (name: string) =>
+/** A new box, with films of my « À voir » already inside, the first one on top. */
+export const createCollection = async (name: string, tmdbIds: number[] = []) =>
   (
     await request<{ collection: CollectionSummary }>('/me/collections', {
       method: 'POST',
-      body: { name },
+      body: { name, tmdbIds },
     })
   ).collection;
 
@@ -193,7 +194,7 @@ export const deleteCollection = (id: string) =>
   request<void>(`/me/collections/${id}`, { method: 'DELETE' });
 
 export async function getCollection(id: string, signal?: AbortSignal) {
-  const box = await request<{ collection: { id: string; name: string }; films: ShelfFilm[] }>(
+  const box = await request<{ collection: { id: string; name: string }; films: ListedFilm[] }>(
     `/me/collections/${id}`,
     { signal },
   );
@@ -204,13 +205,20 @@ export async function getCollection(id: string, signal?: AbortSignal) {
 export const addToCollection = (id: string, tmdbId: number) =>
   request<{ film: FilmSummary }>(`/me/collections/${id}/films/${tmdbId}`, { method: 'PUT' });
 
+/** Several films of my « À voir » in a box at once. */
+export const fillCollection = (id: string, tmdbIds: number[]) =>
+  request<{ tmdbIds: number[] }>(`/me/collections/${id}/films`, {
+    method: 'POST',
+    body: { tmdbIds },
+  });
+
 export const removeFromCollection = (id: string, tmdbId: number) =>
   request<void>(`/me/collections/${id}/films/${tmdbId}`, { method: 'DELETE' });
 
 // --- Automatic categories of the films still to see ---
 
 export const getCategories = async (signal?: AbortSignal) =>
-  (await request<{ categories: Category[] }>('/me/categories', { signal })).categories;
+  (await request<{ categories: AutoBox[] }>('/me/categories', { signal })).categories;
 
 // --- Slot machine and « À l'affiche » ---
 

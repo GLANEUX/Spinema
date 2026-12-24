@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { theme, type ShelfFilm } from '@spinema/shared';
-import { CartonForm } from '../../components/CartonForm';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import { MIN_POOL_SIZE, theme, type ListedFilm } from '@spinema/shared';
+import { BottomBar } from '../../components/BottomBar';
+import { shaded } from '../../components/Carton';
+import { FilmShelf } from '../../components/FilmShelf';
 import { Icon } from '../../components/Icon';
-import { Jaquette } from '../../components/Jaquette';
 import { Key } from '../../components/Key';
+import { ListBar } from '../../components/ListBar';
 import { Note } from '../../components/Memo';
-import { TextLink } from '../../components/TextLink';
+import { NameField } from '../../components/NameField';
+import { SortRemote } from '../../components/SortRemote';
+import { BackKey } from '../../components/TabScreen';
+import type { IconName } from '../../components/icons';
 import {
   deleteCollection,
   getCategories,
@@ -17,16 +23,22 @@ import {
   messageOf,
   renameCollection,
 } from '../../lib/films';
+import { filmCount } from '../../lib/format';
+import { drawFrom } from '../../lib/settings';
+import { sortFilms, tagOf, type Tag } from '../../lib/sort';
+import { useFocusLoad } from '../../lib/useFocusLoad';
+import { useLargeText } from '../../lib/useLargeText';
+import { useListSettings } from '../../lib/useListSettings';
 
 interface Opened {
   name: string;
-  films: ShelfFilm[];
-  /** A box of mine (rename, throw away) rather than an automatic one. */
+  films: ListedFilm[];
+  /** A box of mine (add, rename, throw away) rather than an automatic one. */
   mine: boolean;
 }
 
 /** Load a box: one of mine by id, or an automatic category (`id` = 'auto', `key` = its key). */
-async function open(id: string, key: string | undefined, signal: AbortSignal): Promise<Opened> {
+async function open(id: string, key: string | undefined, signal?: AbortSignal): Promise<Opened> {
   if (id !== 'auto') {
     const { collection, films } = await getCollection(id, signal);
     return { name: collection.name, films, mine: true };
@@ -36,49 +48,66 @@ async function open(id: string, key: string | undefined, signal: AbortSignal): P
   const byId = new Map(list.map((f) => [f.tmdbId, f]));
   return {
     name: category?.label ?? 'Carton vide',
-    films: (category?.tmdbIds ?? []).flatMap((i) => {
-      const film = byId.get(i);
-      return film ? [film] : [];
-    }),
+    films: (category?.tmdbIds ?? []).flatMap((i) => byId.get(i) ?? []),
     mine: false,
   };
 }
 
-/** A box opened (mockup « openBox »): its cassettes, and for my boxes, rename or throw away. */
-export default function CartonPage() {
+const close = () => (router.canGoBack() ? router.back() : router.replace('/categories'));
+const openFilm = (tmdbId: number) => router.push(`/film/${tmdbId}`);
+
+/** In my boxes, the films I saw stay: their corner says so. */
+const SEEN: Tag = { text: 'Vu', icon: 'vu', spoken: 'déjà vu' };
+
+/** An open box, seen from above: its films inside, its keys at the bottom. */
+export default function OpenBox() {
   const { id, key } = useLocalSearchParams<{ id: string; key?: string }>();
-  const [box, setBox] = useState<Opened | null>(null);
+  const fetcher = useCallback((signal?: AbortSignal) => open(id, key, signal), [id, key]);
+  const { data: box, setData, error: loadError, refreshing, refresh } = useFocusLoad(fetcher);
+  const { settings, change } = useListSettings('cartons');
+  const [remote, setRemote] = useState(false);
+  const [name, setName] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const [renaming, setRenaming] = useState(false);
+  const focused = useIsFocused();
+  const large = useLargeText();
 
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setError(null);
-    open(id, key, ctrl.signal)
-      .then(setBox)
-      .catch((e: unknown) => {
-        if (!ctrl.signal.aborted) setError(messageOf(e));
-      });
-    return () => ctrl.abort();
-  }, [id, key, attempt]);
-
-  const close = useCallback(
-    () => (router.canGoBack() ? router.back() : router.replace('/categories')),
-    [],
+  const { view, sort } = settings;
+  const films = useMemo(() => sortFilms(box?.films ?? [], sort), [box, sort]);
+  const tag = useCallback(
+    (film: ListedFilm) => {
+      const sorted = tagOf(film, sort);
+      if (!film.seen) return sorted;
+      return sorted ? { ...sorted, spoken: `${sorted.spoken}, ${SEEN.spoken}` } : SEEN;
+    },
+    [sort],
   );
+  const seen = films.filter((f) => f.seen).length;
+  const drawable = films.length - seen >= MIN_POOL_SIZE;
 
-  async function rename(name: string) {
-    const renamed = await renameCollection(id, name);
-    setBox((b) => b && { ...b, name: renamed.name });
-    setRenaming(false);
+  async function rename() {
+    const trimmed = name?.trim();
+    if (!trimmed) {
+      setError('Donne un nom au carton.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const renamed = await renameCollection(id, trimmed);
+      setData((b) => b && { ...b, name: renamed.name });
+      setName(null);
+    } catch (e) {
+      setError(messageOf(e));
+    }
+    setBusy(false);
   }
 
   function throwAway() {
     if (!box) return;
     Alert.alert(
       `Jeter « ${box.name} » ?`,
-      'Le carton disparaît. Ses films restent dans ton « À voir » et tes autres cartons.',
+      'Le carton disparaît, pas ses films : ils restent dans ta liste et dans tes autres cartons.',
       [
         { text: 'Garder', style: 'cancel' },
         {
@@ -94,124 +123,233 @@ export default function CartonPage() {
     );
   }
 
-  const seen = box?.films.filter((f) => f.seen).length ?? 0;
-  const count = box?.films.length ?? 0;
+  async function draw() {
+    await drawFrom({ kind: 'carton', id });
+    // Back to the tabs already open, rather than a second set of them.
+    router.dismissTo('/');
+  }
+
+  const add = () => router.push({ pathname: '/carton/ajouter', params: { id } });
+
+  const keys = !box?.mine ? null : (
+    <>
+      {films.length > 0 ? (
+        <>
+          <Key
+            label="Piocher dans ce carton"
+            icon="piocher"
+            disabled={!drawable}
+            onPress={() => void draw()}
+          />
+          {drawable ? null : (
+            <Text style={styles.why}>Il faut au moins {MIN_POOL_SIZE} films pas encore vus.</Text>
+          )}
+        </>
+      ) : (
+        <Key label="Ajouter des films" icon="plus" onPress={add} />
+      )}
+      <View style={[styles.tools, large && styles.stacked]}>
+        {films.length > 0 ? <Tool label="Ajouter" icon="plus" wide={large} onPress={add} /> : null}
+        <Tool
+          label="Renommer"
+          icon="renommer"
+          wide={large}
+          onPress={() => {
+            setError(null);
+            setName(box.name);
+          }}
+        />
+        <Tool label="Jeter" icon="jeter" wide={large} onPress={throwAway} />
+      </View>
+    </>
+  );
 
   return (
-    <SafeAreaView style={styles.veil}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.sheet}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Fermer"
-            onPress={close}
-            style={styles.close}
-          >
-            <Icon name="fermer" />
-          </Pressable>
-          {box ? (
-            <>
-              <Text style={styles.title} accessibilityRole="header">
-                {box.name}
-              </Text>
-              <Text style={styles.sub}>
-                {count === 0
-                  ? box.mine
-                    ? 'Carton vide : range des films depuis leur fiche.'
-                    : 'Plus aucun film ici.'
-                  : `${count} cassette${count > 1 ? 's' : ''}${seen ? ` · dont ${seen} vue${seen > 1 ? 's' : ''}` : ''}`}
-              </Text>
-              <View style={styles.crate}>
-                {box.films.map((film) => (
-                  <View key={film.tmdbId} style={styles.item}>
-                    <Jaquette
-                      film={film}
-                      seen={film.seen}
-                      onPress={() => router.push(`/film/${film.tmdbId}`)}
+    <SafeAreaView style={styles.wall} edges={['top', 'left', 'right']}>
+      <View style={styles.head}>
+        <BackKey label="Catégories" onPress={close} />
+      </View>
+      <Flaps />
+      <View style={styles.inside}>
+        <View style={styles.edge} />
+        <FilmShelf
+          bare
+          films={films}
+          lying={view === 'tranches'}
+          tagOf={tag}
+          moving={focused && !remote}
+          onOpen={openFilm}
+          refreshing={refreshing}
+          onRefresh={() => void refresh()}
+          header={
+            <View style={styles.header}>
+              {box ? (
+                name === null ? (
+                  <Text style={styles.title} accessibilityRole="header">
+                    {box.name}
+                  </Text>
+                ) : (
+                  <>
+                    <NameField
+                      autoFocus
+                      value={name}
+                      onChange={setName}
+                      onSubmit={() => void rename()}
                     />
-                  </View>
-                ))}
-              </View>
-              {error ? (
+                    <View style={[styles.tools, large && styles.stacked]}>
+                      <View style={large ? null : styles.half}>
+                        <Key label="Enregistrer" busy={busy} onPress={() => void rename()} />
+                      </View>
+                      <View style={large ? null : styles.half}>
+                        <Key
+                          label="Annuler"
+                          tone="dark"
+                          disabled={busy}
+                          onPress={() => {
+                            setError(null);
+                            setName(null);
+                          }}
+                        />
+                      </View>
+                    </View>
+                  </>
+                )
+              ) : loadError ? null : (
+                <Text style={styles.text}>J’ouvre le carton…</Text>
+              )}
+              {(error ?? loadError) ? (
                 <Note tone="error" on="carton">
-                  {error}
+                  {error ?? loadError}
                 </Note>
               ) : null}
-              {box.mine && !renaming ? (
-                <View style={styles.tools}>
-                  <TextLink label="Renommer" ink onPress={() => setRenaming(true)} />
-                  <TextLink label="Jeter le carton" ink onPress={throwAway} />
-                </View>
+              {loadError ? (
+                <Key
+                  label="Réessayer"
+                  tone="dark"
+                  busy={refreshing}
+                  onPress={() => void refresh()}
+                />
               ) : null}
-            </>
-          ) : error ? (
-            <View style={styles.state}>
-              <Note tone="error" on="carton">
-                {error}
-              </Note>
-              <Key label="Réessayer" tone="dark" onPress={() => setAttempt((n) => n + 1)} />
+              {films.length > 0 ? (
+                <ListBar
+                  paper
+                  count={
+                    filmCount(films.length) +
+                    (seen ? `, dont ${seen} vu${seen > 1 ? 's' : ''}` : '')
+                  }
+                  settings={settings}
+                  onChange={change}
+                  onSort={() => setRemote(true)}
+                />
+              ) : box ? (
+                <Text style={styles.text}>
+                  {box.mine
+                    ? 'Ce carton est vide pour l’instant.'
+                    : 'Plus aucun film à voir dans ce carton.'}
+                </Text>
+              ) : null}
             </View>
-          ) : (
-            <Text style={styles.loading}>J’ouvre le carton…</Text>
-          )}
-        </View>
-        {renaming && box ? (
-          <CartonForm
-            title="Renommer le carton"
-            submitLabel="Enregistrer"
-            initial={box.name}
-            onSubmit={rename}
-            onCancel={() => setRenaming(false)}
-          />
-        ) : null}
-        <TextLink label="Refermer le carton" light onPress={close} />
-      </ScrollView>
+          }
+          footer={large && keys ? <View style={styles.header}>{keys}</View> : undefined}
+        />
+        {/* Large text leaves too little room above: the keys then come after the films. */}
+        {keys && !large && name === null ? <BottomBar paper>{keys}</BottomBar> : null}
+      </View>
+      <SortRemote
+        visible={remote}
+        sort={sort}
+        onChange={(next) => change({ sort: next })}
+        onClose={() => setRemote(false)}
+      />
     </SafeAreaView>
+  );
+}
+
+/** The two flaps of the box, folded back. */
+function Flaps() {
+  return (
+    <Svg
+      width="100%"
+      height={34}
+      viewBox="0 0 100 34"
+      preserveAspectRatio="none"
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Defs>
+        <LinearGradient id="rabat" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#A8946A" />
+          <Stop offset="1" stopColor="#DCCB9F" />
+        </LinearGradient>
+      </Defs>
+      <Path d="M0 0H43L50 34H0zM57 0H100V34H50z" fill="url(#rabat)" />
+    </Svg>
+  );
+}
+
+function Tool({
+  label,
+  icon,
+  wide,
+  onPress,
+}: {
+  label: string;
+  icon: IconName;
+  /** Large text: one key a line, its words beside its icon. */
+  wide: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.tool,
+        wide ? styles.toolWide : styles.half,
+        pressed && styles.pressed,
+      ]}
+    >
+      <Icon name={icon} size={24} color={theme.colors.feutre} />
+      <Text style={styles.toolText}>{label}</Text>
+    </Pressable>
   );
 }
 
 const c = theme.colors;
 const styles = StyleSheet.create({
-  veil: { flex: 1, backgroundColor: c.mur },
-  scroll: { padding: 14, paddingTop: 24, gap: 16, alignItems: 'center' },
-  sheet: {
-    alignSelf: 'stretch',
-    backgroundColor: c.carton,
-    borderRadius: 6,
-    padding: 16,
-    gap: 12,
-    elevation: 8,
+  wall: { flex: 1, backgroundColor: c.mur },
+  head: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 },
+  inside: { flex: 1, ...shaded(5, 0.18) },
+  /** The edge of the cardboard catches the light. */
+  edge: {
+    height: 4,
+    backgroundColor: '#FFFAF0',
+    boxShadow: '0 2px 3px rgba(80, 50, 10, 0.35)',
   },
-  close: {
-    position: 'absolute',
-    top: -14,
-    right: -6,
-    zIndex: 2,
-    width: theme.touche.zoneMin,
-    height: theme.touche.zoneMin,
-    borderRadius: theme.touche.zoneMin / 2,
-    backgroundColor: c.plastique,
+  header: { gap: 12, paddingTop: 12 },
+  title: { fontFamily: theme.fonts.imprime, fontSize: 31, lineHeight: 35, color: c.feutre },
+  text: { fontFamily: theme.fonts.texte, fontSize: 17, lineHeight: 24, color: c.feutre },
+  why: {
+    fontFamily: theme.fonts.texte,
+    fontSize: 15,
+    textAlign: 'center',
+    color: c.feutre,
+  },
+  tools: { flexDirection: 'row', gap: 10 },
+  stacked: { flexDirection: 'column' },
+  half: { flex: 1 },
+  tool: {
+    minHeight: 66,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 4,
+    gap: 4,
+    paddingHorizontal: 2,
+    paddingVertical: 6,
+    borderWidth: 3,
+    borderColor: c.feutre,
+    borderRadius: 8,
   },
-  title: {
-    fontFamily: theme.fonts.feutre,
-    fontSize: 30,
-    lineHeight: 34,
-    color: c.feutre,
-    paddingRight: 34,
-  },
-  sub: { fontFamily: theme.fonts.main, fontSize: 19, color: c.feutre, marginTop: -6 },
-  crate: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  item: { width: '30%' },
-  tools: { flexDirection: 'row', flexWrap: 'wrap', gap: 18 },
-  state: { gap: 12, paddingTop: 24 },
-  loading: {
-    paddingVertical: 32,
-    textAlign: 'center',
-    fontFamily: theme.fonts.main,
-    fontSize: 22,
-    color: c.feutre,
-  },
+  toolWide: { flexDirection: 'row', gap: 10 },
+  pressed: { backgroundColor: 'rgba(80, 50, 10, 0.18)' },
+  toolText: { fontFamily: theme.fonts.texteFort, fontSize: 15, color: c.feutre },
 });

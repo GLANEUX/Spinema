@@ -4,7 +4,7 @@
  */
 
 import { CERTIFICATIONS, type Certification } from './draw';
-import { GENRES } from './films';
+import { GENRES, type BoxPreview } from './films';
 
 /** What a film needs to be sorted. */
 export interface CategoryFilm {
@@ -30,16 +30,16 @@ export const CRITERIA = [
 ] as const;
 export type Criterion = (typeof CRITERIA)[number];
 
-/** How the shelf is sorted, as the app shows it (« Ranger par … »). */
+/** How the boxes are made, as the app shows it (« Ranger par … »). */
 export const CRITERION_LABELS: Record<Criterion, string> = {
-  genre: 'genres',
-  type: 'types',
-  duree: 'durées',
-  epoque: 'époques',
-  langue: 'langues',
-  realisateur: 'réalisateurs',
-  note: 'notes',
-  classification: 'classifications',
+  genre: 'Genre',
+  type: 'Type',
+  duree: 'Durée',
+  epoque: 'Époque',
+  langue: 'Langue',
+  realisateur: 'Réalisateur',
+  note: 'Note',
+  classification: 'Âge conseillé',
 };
 
 export interface Category {
@@ -48,6 +48,11 @@ export interface Category {
   criterion: Criterion;
   label: string;
   tmdbIds: number[];
+}
+
+/** An automatic category, with the posters of its first films. */
+export interface AutoBox extends Category {
+  previews: BoxPreview[];
 }
 
 const ANIMATION = 16;

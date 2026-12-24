@@ -223,6 +223,28 @@ describe('Machine', () => {
     expect(await screen.findByText('02 K7')).toBeTruthy();
   });
 
+  it('draws from the box chosen in « Catégories », or from the whole list once it is gone', async () => {
+    (settings.loadMachineSettings as jest.Mock).mockResolvedValue({
+      source: { kind: 'carton', id: 'c1' },
+    });
+    api.getMachine.mockResolvedValue({
+      age: 30,
+      films: [film(1, { collectionIds: ['c1'] }), film(2, { collectionIds: ['c1'] }), film(3)],
+    });
+    api.getCollections.mockResolvedValue([
+      { id: 'c1', name: 'DVD', tmdbIds: [1, 2], previews: [] },
+    ]);
+    const { unmount } = await render(<Machine />);
+    expect(await screen.findByText('Je pioche dans « DVD ».')).toBeTruthy();
+    expect(screen.getByText('02 K7')).toBeTruthy();
+    await unmount();
+    api.getCollections.mockResolvedValue([]);
+    await render(<Machine />);
+    expect(await screen.findByText('03 K7')).toBeTruthy();
+    expect(screen.queryByText(/Je pioche dans/)).toBeNull();
+    (settings.loadMachineSettings as jest.Mock).mockResolvedValue(null);
+  });
+
   it('says when the machine cannot load, and tries again', async () => {
     api.getMachine.mockRejectedValue(new films.FilmsError(films.OFFLINE, 0));
     await render(<Machine />);

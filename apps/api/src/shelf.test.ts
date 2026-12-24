@@ -1,10 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createDb, eq, schema, type Database } from '@spinema/db';
 import {
   BOX_PREVIEWS,
-  type Category,
+  MAX_FILED_AT_ONCE,
+  type AutoBox,
   type CollectionSummary,
+  type ListedFilm,
   type ShelfFilm,
 } from '@spinema/shared';
 import { createAuth } from './auth';
@@ -78,11 +80,19 @@ let app: Awaited<ReturnType<typeof buildServer>>['app'];
 let counter = 0;
 const year = new Date().getUTCFullYear();
 
+/** Each test comes from its own address: the limit of requests per minute is one per address. */
+let test = 0;
+beforeEach(() => {
+  test += 1;
+});
+const from = () => `10.0.0.${test}`;
+
 async function person(age = 30) {
   counter += 1;
   const res = await app.inject({
     method: 'POST',
     url: '/api/auth/sign-up/email',
+    remoteAddress: from(),
     payload: {
       email: `shelf${counter}@example.test`,
       password: 'un mot de passe assez long',
@@ -99,7 +109,13 @@ async function person(age = 30) {
 
 type Method = 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE';
 const call = (method: Method, url: string, cookie?: string, payload?: object) =>
-  app.inject({ method, url, headers: cookie ? { cookie } : {}, ...(payload ? { payload } : {}) });
+  app.inject({
+    method,
+    url,
+    remoteAddress: from(),
+    headers: cookie ? { cookie } : {},
+    ...(payload ? { payload } : {}),
+  });
 
 async function newCollection(cookie: string, name: string) {
   const res = await call('POST', '/me/collections', cookie, { name });
@@ -164,6 +180,7 @@ describe('signed out', () => {
       ['PATCH', `/me/collections/${id}`],
       ['DELETE', `/me/collections/${id}`],
       ['PUT', `/me/collections/${id}/films/1`],
+      ['POST', `/me/collections/${id}/films`],
       ['DELETE', `/me/collections/${id}/films/1`],
       ['GET', '/me/categories'],
     ] as const) {
@@ -171,7 +188,7 @@ describe('signed out', () => {
         method,
         url,
         undefined,
-        method === 'POST' || method === 'PATCH' ? { name: 'x' } : undefined,
+        method === 'POST' || method === 'PATCH' ? { name: 'x', tmdbIds: [1] } : undefined,
       );
       expect(res.statusCode, `${method} ${url}`).toBe(401);
     }
@@ -203,7 +220,7 @@ describe('seen films', () => {
     expect(page).toMatchObject({ seen: true, inMyList: true, collectionIds: [] });
     expect((await call('GET', '/films/2', me)).json()).toMatchObject({ seen: false });
 
-    const toSee = (await call('GET', '/me/a-voir', me)).json<{ films: ShelfFilm[] }>();
+    const toSee = (await call('GET', '/me/a-voir', me)).json<{ films: ListedFilm[] }>();
     expect(toSee.films.map((f) => [f.tmdbId, f.seen])).toEqual([
       [2, false],
       [1, true],
@@ -316,9 +333,16 @@ describe('collections', () => {
         tmdbId: 100_000 + i,
       })),
     );
-    const res = await call('PUT', `/me/collections/${other.id}/films/1`, me);
-    expect(res.statusCode).toBe(409);
-    expect(res.json()).toMatchObject({ code: 'COLLECTIONS_FULL' });
+    await call('PUT', '/me/a-voir/1', me);
+    for (const [method, url, body] of [
+      ['PUT', `/me/collections/${other.id}/films/1`, undefined],
+      ['POST', `/me/collections/${other.id}/films`, { tmdbIds: [1] }],
+      ['POST', '/me/collections', { name: 'Une de plus', tmdbIds: [1] }],
+    ] as const) {
+      const res = await call(method, url, me, body);
+      expect(res.statusCode, `${method} ${url}`).toBe(409);
+      expect(res.json()).toMatchObject({ code: 'COLLECTIONS_FULL' });
+    }
     const boxes = (await call('GET', '/me/collections', me)).json()
       .collections as CollectionSummary[];
     expect(boxes.find((b) => b.id === box.id)?.previews).toHaveLength(BOX_PREVIEWS);
@@ -377,7 +401,7 @@ describe('collections', () => {
 
     const opened = (await call('GET', `/me/collections/${box.id}`, me)).json<{
       collection: { name: string };
-      films: ShelfFilm[];
+      films: ListedFilm[];
     }>();
     expect(opened.collection.name).toBe('Doudous');
     expect(opened.films.map((f) => [f.tmdbId, f.seen])).toEqual([
@@ -395,7 +419,7 @@ describe('collections', () => {
 
     expect((await call('DELETE', `/me/collections/${box.id}/films/2`, me)).statusCode).toBe(204);
     const after = (await call('GET', `/me/collections/${box.id}`, me)).json<{
-      films: ShelfFilm[];
+      films: ListedFilm[];
     }>();
     expect(after.films.map((f) => f.tmdbId)).toEqual([1]);
     // Deleting the box keeps the films elsewhere.
@@ -409,6 +433,40 @@ describe('collections', () => {
     expect((await call('PUT', `/me/collections/${box.id}/films/3`, minor)).statusCode).toBe(403);
     expect((await call('PUT', `/me/collections/${box.id}/films/404`, minor)).statusCode).toBe(404);
     expect((await call('PUT', `/me/collections/${box.id}/films/abc`, minor)).statusCode).toBe(404);
+  });
+
+  it('files several films of « À voir » at once, in the order asked', async () => {
+    const me = await person();
+    for (const id of [1, 2, 4]) await call('PUT', `/me/a-voir/${id}`, me);
+    // 3 is not in the list, 2 comes twice.
+    const made = await call('POST', '/me/collections', me, { name: 'Vrac', tmdbIds: [2, 3, 1, 2] });
+    expect(made.statusCode).toBe(201);
+    const { collection } = made.json<{ collection: CollectionSummary }>();
+    expect(collection.tmdbIds).toEqual([2, 1]);
+    expect(collection.previews.map((f) => f.tmdbId)).toEqual([2, 1]);
+
+    const add = (tmdbIds: unknown) =>
+      call('POST', `/me/collections/${collection.id}/films`, me, { tmdbIds });
+    expect((await add([1, 4])).json()).toEqual({ tmdbIds: [4] });
+    expect((await add([1])).json()).toEqual({ tmdbIds: [] });
+    expect((await add([3])).json()).toEqual({ tmdbIds: [] });
+    expect((await add([])).json()).toEqual({ tmdbIds: [] });
+    const opened = (await call('GET', `/me/collections/${collection.id}`, me)).json<{
+      films: ListedFilm[];
+    }>();
+    // What the list can be sorted by comes with each film.
+    expect(opened.films.map((f) => f.tmdbId)).toEqual([4, 2, 1]);
+    expect(opened.films[1]).toMatchObject({ runtime: 80, addedAt: expect.any(String) });
+
+    const tooMany = Array.from({ length: MAX_FILED_AT_ONCE + 1 }, (_, i) => i + 1);
+    for (const wrong of [tooMany, ['x'], undefined])
+      expect((await add(wrong)).statusCode).toBe(400);
+    expect(
+      (await call('POST', '/me/collections', me, { name: 'Trop', tmdbIds: tooMany })).statusCode,
+    ).toBe(400);
+    expect(
+      (await call('POST', '/me/collections/nope/films', me, { tmdbIds: [1] })).statusCode,
+    ).toBe(404);
   });
 
   it('never lets anyone read or change another person’s collection', async () => {
@@ -431,7 +489,7 @@ describe('collections', () => {
     expect((await call('GET', '/me/collections', intruder)).json()).toEqual({ collections: [] });
     const still = (await call('GET', `/me/collections/${id}`, owner)).json<{
       collection: { name: string };
-      films: ShelfFilm[];
+      films: ListedFilm[];
     }>();
     expect(still.collection.name).toBe('Privé');
     expect(still.films.map((f) => f.tmdbId)).toEqual([1]);
@@ -458,7 +516,7 @@ describe('automatic categories', () => {
     for (const id of [1, 2, 4]) await call('PUT', `/me/a-voir/${id}`, me);
     await call('PUT', '/me/vus/4', me);
     const { categories } = (await call('GET', '/me/categories', me)).json<{
-      categories: Category[];
+      categories: AutoBox[];
     }>();
     const find = (key: string) => categories.find((c) => c.key === key)?.tmdbIds;
     expect(find('genre:27')).toEqual([1]);
@@ -468,6 +526,10 @@ describe('automatic categories', () => {
     expect(find('realisateur:6767')?.sort()).toEqual([1, 2]);
     expect(find('classification:TP')).toEqual([2]);
     expect(categories.some((c) => c.tmdbIds.includes(4))).toBe(false);
+    // The pictures drawn on each box.
+    expect(categories.find((c) => c.key === 'genre:27')?.previews).toEqual([
+      { tmdbId: 1, posterPath: null },
+    ]);
   });
 
   it('is empty for an empty shelf', async () => {

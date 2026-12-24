@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { Text } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { authClient } from '../lib/auth';
 import RootLayout from '../app/_layout';
@@ -23,6 +24,9 @@ const routes = {
   '(tabs)/rechercher': page('rechercher'),
   '(tabs)/moi': page('moi'),
   'film/[id]': page('film'),
+  'carton/[id]': page('carton'),
+  'carton/nouveau': page('nouveau carton'),
+  'carton/ajouter': page('ajouter'),
   vus: page('vus'),
   reinitialiser: page('reinitialiser'),
   connexion: page('connexion'),
@@ -46,6 +50,11 @@ describe('navigation guard', () => {
     ['/categories', true, 'categories'],
     ['/rechercher', true, 'rechercher'],
     ['/vus', false, 'connexion'],
+    ['/carton/nouveau', false, 'connexion'],
+    ['/carton/nouveau', true, 'nouveau carton'],
+    ['/carton/ajouter?id=1', false, 'connexion'],
+    ['/carton/ajouter?id=1', true, 'ajouter'],
+    ['/carton/1', true, 'carton'],
     ['/vus', true, 'vus'],
     ['/moi', true, 'moi'],
     ['/film/12', true, 'film'],
@@ -78,6 +87,19 @@ describe('tabs', () => {
     expect(screen.getAllByRole('tab')[0]!.props.accessibilityState).toMatchObject({
       selected: true,
     });
+  });
+});
+
+describe('« Piocher dans ce carton »', () => {
+  it('comes back to the tabs already open, not to a second set of them', async () => {
+    useSession.mockReturnValue({ data: { user: {} }, isPending: false });
+    await renderRouter(routes, { initialUrl: '/categories' });
+    await act(async () => router.push('/carton/1'));
+    expect(screen.getByText('écran carton')).toBeTruthy();
+    await act(async () => router.dismissTo('/'));
+    expect(screen.getByText('écran index')).toBeTruthy();
+    expect(screen.queryByText('écran carton')).toBeNull();
+    expect(router.canDismiss()).toBe(false);
   });
 });
 
