@@ -37,7 +37,7 @@ export function Toggle({
 const c = theme.colors;
 const styles = StyleSheet.create({
   row: {
-    minHeight: 44,
+    minHeight: theme.touche.zoneMin,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
   },
   texts: { flexShrink: 1 },
   label: { fontFamily: theme.fonts.texteFort, fontSize: 16, color: c.feutre },
-  state: { fontFamily: theme.fonts.texte, fontSize: 13, color: '#5F564C' },
+  state: { fontFamily: theme.fonts.texte, fontSize: 15, color: '#5F564C' },
   track: { width: 52, height: 30, borderRadius: 15, backgroundColor: '#C9BFAE', padding: 3 },
   trackOn: { backgroundColor: c.bleuVert },
   knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF' },

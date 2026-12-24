@@ -1,8 +1,8 @@
 import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { theme } from '@spinema/shared';
+import { Icon } from './Icon';
 import { fromDate, parseBirthInput, toIsoDate, type BirthDate } from '../lib/accountRules';
 
 type Part = keyof BirthDate;
@@ -113,7 +113,7 @@ export function BirthDateField({
             keyboardType="number-pad"
             returnKeyType={part === 'year' ? 'done' : 'next'}
             placeholder={PLACEHOLDER[part]}
-            placeholderTextColor="#8A8174"
+            placeholderTextColor="#6B6358"
             selectTextOnFocus
             style={[
               styles.input,
@@ -129,11 +129,7 @@ export function BirthDateField({
           onPress={openCalendar}
           style={styles.calendar}
         >
-          <Ionicons
-            name={showCheck ? 'checkmark-circle' : 'calendar-outline'}
-            size={24}
-            color={showCheck ? OK : theme.colors.feutre}
-          />
+          <Icon name={showCheck ? 'ok' : 'sortie'} color={showCheck ? OK : theme.colors.feutre} />
         </Pressable>
       </View>
       {error ? (
@@ -180,6 +176,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: c.etiquette,
   },
-  error: { fontFamily: theme.fonts.texteFort, fontSize: 14, color: ERROR },
-  hint: { fontFamily: theme.fonts.texte, fontSize: 14, lineHeight: 19, color: '#4A443C' },
+  error: { fontFamily: theme.fonts.texteFort, fontSize: 15, color: ERROR },
+  hint: { fontFamily: theme.fonts.texte, fontSize: 15, lineHeight: 20, color: '#4A443C' },
 });

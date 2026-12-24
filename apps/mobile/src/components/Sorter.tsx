@@ -43,7 +43,7 @@ const c = theme.colors;
 const styles = StyleSheet.create({
   row: { gap: 6, paddingBottom: 6, paddingRight: 8 },
   key: {
-    minHeight: theme.touche.zoneMin - 4,
+    minHeight: theme.touche.zoneMin,
     justifyContent: 'center',
     paddingHorizontal: 13,
     borderRadius: 6,
@@ -52,6 +52,6 @@ const styles = StyleSheet.create({
     borderBottomColor: '#0E0C0B',
   },
   on: { backgroundColor: c.etiquette, borderBottomColor: '#9C8F72' },
-  text: { fontFamily: theme.fonts.main, fontSize: 19, color: c.poussiere },
+  text: { fontFamily: theme.fonts.main, fontSize: 19, color: c.etiquette },
   onText: { color: c.feutre },
 });

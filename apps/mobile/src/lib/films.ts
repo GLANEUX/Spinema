@@ -74,7 +74,7 @@ export interface Shelf {
   decade: DecadeKey | null;
 }
 
-/** « Trouver » with nothing typed: trends, or the catalogue by popularity or rating. */
+/** « Rechercher » with nothing typed: trends, or the catalogue by popularity or rating. */
 export function discoverFilms(shelf: Shelf, page: number, signal?: AbortSignal) {
   const params = new URLSearchParams({ list: shelf.list, page: String(page) });
   if (shelf.genre !== null) params.set('genre', String(shelf.genre));

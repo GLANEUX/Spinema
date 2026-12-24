@@ -21,12 +21,14 @@ import {
   type MachineSetup,
   type NowShowing,
 } from '@spinema/shared';
+import { Icon } from '../../components/Icon';
 import { Key } from '../../components/Key';
 import { Logo } from '../../components/Logo';
 import { Note } from '../../components/Memo';
 import { Reel, type ReelSpin } from '../../components/Reel';
 import { Remote } from '../../components/Remote';
 import { Tv } from '../../components/Tv';
+import type { IconName } from '../../components/icons';
 import {
   ejectFilm,
   getCollections,
@@ -45,13 +47,14 @@ import {
 } from '../../lib/machine';
 import { loadMachineSettings, loadSound, saveMachineSettings } from '../../lib/settings';
 import { buzz, play } from '../../lib/sound';
+import { useReduceMotion } from '../../lib/useReduceMotion';
 
 /** Pause between the reel stopping and the TV showing the film. */
 const REVEAL_MS = 600;
 const IDLE_SPINES = 14;
 
 /**
- * « Machine » (mockup, machine): the reel of cassettes, the TV with what is « À l'affiche », the
+ * « Piocher » (mockup, machine): the reel of cassettes, the TV with what is « À l'affiche », the
  * VCR and the remote. In the personal space the draw runs on the phone (PLAN.md « Dans l'espace
  * perso »): no vote, keep it or rewind.
  */
@@ -62,7 +65,7 @@ export default function Machine() {
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<MachineSettings>(DEFAULT_SETTINGS);
   const [soundOn, setSoundOn] = useState(true);
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const reduceMotion = useReduceMotion();
   const [remote, setRemote] = useState(false);
   const [reel, setReel] = useState<ReelSpin | null>(null);
   const [spinning, setSpinning] = useState(false);
@@ -74,9 +77,6 @@ export default function Machine() {
 
   useEffect(() => {
     void loadMachineSettings().then((raw) => setSettings(parseSettings(raw)));
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .then(setReduceMotion)
-      .catch(() => {});
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
@@ -241,7 +241,9 @@ export default function Machine() {
         <Logo size={18} />
         {error ? (
           <>
-            <Note tone="error">{error}</Note>
+            <Note tone="error" on="wall">
+              {error}
+            </Note>
             <Key label="Réessayer" tone="dark" busy={refreshing} onPress={() => void refresh()} />
           </>
         ) : null}
@@ -278,11 +280,17 @@ export default function Machine() {
               {nowShowing && !spinning ? (
                 <View style={styles.vcrKeys}>
                   <VcrKey
-                    label="⏏ éjecter"
+                    label="Éjecter"
+                    icon="ejecter"
                     a11y="Éjecter le film à l’affiche"
                     onPress={() => void eject()}
                   />
-                  <VcrKey label="✓ vu" a11y="Je l’ai vu" onPress={() => void seen()} />
+                  <VcrKey
+                    label="Je l’ai vu"
+                    icon="vu"
+                    a11y="Je l’ai vu"
+                    onPress={() => void seen()}
+                  />
                 </View>
               ) : null}
             </View>
@@ -303,14 +311,19 @@ export default function Machine() {
           </Pressable>
         </View>
 
-        {actionError && !winner ? <Note tone="error">{actionError}</Note> : null}
+        {actionError && !winner ? (
+          <Note tone="error" on="wall">
+            {actionError}
+          </Note>
+        ) : null}
 
         <Key
-          label="▶ Piocher une cassette"
+          label="Piocher un film"
+          icon="piocher"
           disabled={spinning || pool.length < MIN_POOL_SIZE}
           accessibilityHint={
             setup !== null && pool.length < MIN_POOL_SIZE
-              ? `Il faut au moins ${MIN_POOL_SIZE} cassettes.`
+              ? `Il faut au moins ${MIN_POOL_SIZE} films.`
               : undefined
           }
           onPress={pull}
@@ -318,17 +331,18 @@ export default function Machine() {
         {empty ? (
           <>
             <Text style={styles.hand}>
-              Ton étagère est vide : remplis-la, la machine y piochera.
+              Tu n’as pas encore de film à voir. Ajoutes-en deux, et la machine piochera dedans.
             </Text>
             <Key
-              label="Trouver des films"
+              label="Rechercher des films"
+              icon="rechercher"
               tone="dark"
-              onPress={() => router.navigate('/trouver')}
+              onPress={() => router.navigate('/rechercher')}
             />
           </>
         ) : tooFew ? (
           <Text style={styles.hand}>
-            Il faut au moins {MIN_POOL_SIZE} cassettes : élargis les réglages de la télécommande.
+            Il faut au moins {MIN_POOL_SIZE} films : élargis les réglages de la télécommande.
           </Text>
         ) : null}
       </ScrollView>
@@ -355,14 +369,25 @@ export default function Machine() {
               </Text>
               <Tv film={winner} big onPress={() => openFilm(winner.tmdbId)} />
               <Text style={styles.hand}>Touche l’écran pour sa fiche.</Text>
-              {actionError ? <Note tone="error">{actionError}</Note> : null}
+              {actionError ? (
+                <Note tone="error" on="wall">
+                  {actionError}
+                </Note>
+              ) : null}
               <View style={styles.pair}>
                 <View style={styles.half}>
-                  <Key label="◀◀ Rembobiner" tone="dark" disabled={busy} onPress={rewind} />
+                  <Key
+                    label="Un autre"
+                    icon="rembobiner"
+                    tone="dark"
+                    disabled={busy}
+                    onPress={rewind}
+                  />
                 </View>
                 <View style={styles.half}>
                   <Key
-                    label="▶ On garde"
+                    label="On garde"
+                    icon="ok"
                     tone="green"
                     busy={busy}
                     onPress={() => askKeep(winner)}
@@ -377,15 +402,25 @@ export default function Machine() {
   );
 }
 
-function VcrKey({ label, a11y, onPress }: { label: string; a11y: string; onPress: () => void }) {
+function VcrKey({
+  label,
+  icon,
+  a11y,
+  onPress,
+}: {
+  label: string;
+  icon: IconName;
+  a11y: string;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11y}
       onPress={onPress}
-      hitSlop={8}
       style={styles.vcrKey}
     >
+      <Icon name={icon} size={20} />
       <Text style={styles.vcrKeyText}>{label}</Text>
     </Pressable>
   );
@@ -421,17 +456,19 @@ const styles = StyleSheet.create({
     minWidth: 70,
     textAlign: 'center',
   },
-  vcrKeys: { width: '100%', flexDirection: 'row', gap: 8 },
+  vcrKeys: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   vcrKey: {
-    minHeight: 32,
-    justifyContent: 'center',
-    paddingHorizontal: 10,
+    minHeight: theme.touche.zoneMin,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 12,
     borderRadius: 3,
     backgroundColor: '#3F3A37',
     borderBottomWidth: 2,
     borderBottomColor: '#0E0C0B',
   },
-  vcrKeyText: { fontFamily: theme.fonts.texteFort, fontSize: 12, color: c.etiquette },
+  vcrKeyText: { fontFamily: theme.fonts.texteFort, fontSize: 15, color: c.etiquette },
   remoteButton: {
     width: 64,
     minHeight: theme.touche.zoneMin,
@@ -460,8 +497,8 @@ const styles = StyleSheet.create({
   remoteLabel: { fontFamily: theme.fonts.main, fontSize: 16, color: c.etiquette },
   hand: {
     fontFamily: theme.fonts.main,
-    fontSize: 20,
-    lineHeight: 24,
+    fontSize: 22,
+    lineHeight: 27,
     color: c.etiquette,
     textAlign: 'center',
   },

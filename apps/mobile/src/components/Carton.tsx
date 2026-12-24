@@ -4,56 +4,42 @@ import { labelColor } from './Jaquette';
 
 /**
  * A storage box (mockup « box »): a handwritten label, the tops of a few cassettes peeking out,
- * the number of films. `fresh` draws the dashed outline that creates a new box.
+ * the number of films.
  */
 export function Carton({
   label,
   tmdbIds = [],
   tilt = -2,
-  fresh = false,
   onPress,
 }: {
   label: string;
   tmdbIds?: number[];
   tilt?: number;
-  fresh?: boolean;
   onPress: () => void;
 }) {
   const count = tmdbIds.length;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={fresh ? label : `${label}, ${count} film${count > 1 ? 's' : ''}`}
+      accessibilityLabel={`${label}, ${count} film${count > 1 ? 's' : ''}`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.box,
-        fresh ? styles.fresh : styles.cardboard,
+        styles.cardboard,
         { transform: [{ rotate: `${tilt}deg` }, { translateY: pressed ? 2 : 0 }] },
       ]}
     >
-      {fresh ? null : (
-        <>
-          <View style={styles.peek}>
-            {tmdbIds.slice(0, 4).map((id) => (
-              <View key={id} style={[styles.cassette, { backgroundColor: labelColor(id) }]} />
-            ))}
-          </View>
-          <View style={styles.lid} />
-          <View style={styles.tape} />
-        </>
-      )}
-      <Text
-        style={fresh ? styles.freshLabel : styles.label}
-        numberOfLines={2}
-        maxFontSizeMultiplier={1.4}
-      >
+      <View style={styles.peek}>
+        {tmdbIds.slice(0, 4).map((id) => (
+          <View key={id} style={[styles.cassette, { backgroundColor: labelColor(id) }]} />
+        ))}
+      </View>
+      <View style={styles.lid} />
+      <View style={styles.tape} />
+      <Text style={styles.label} numberOfLines={3}>
         {label}
       </Text>
-      {fresh ? null : (
-        <Text style={styles.count} maxFontSizeMultiplier={1.4}>
-          {count}
-        </Text>
-      )}
+      <Text style={styles.count}>{`${count} film${count > 1 ? 's' : ''}`}</Text>
     </Pressable>
   );
 }
@@ -61,12 +47,14 @@ export function Carton({
 const c = theme.colors;
 const styles = StyleSheet.create({
   box: {
-    minHeight: 92,
+    minHeight: 100,
     borderRadius: 3,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 2,
     paddingHorizontal: 8,
-    paddingTop: 14,
+    paddingTop: 22,
+    paddingBottom: 8,
   },
   cardboard: {
     backgroundColor: c.carton,
@@ -75,12 +63,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.45,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 8 },
-  },
-  fresh: {
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(239, 227, 196, 0.4)',
-    paddingTop: 0,
   },
   lid: {
     position: 'absolute',
@@ -118,13 +100,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     zIndex: 1,
   },
-  freshLabel: { fontFamily: theme.fonts.main, fontSize: 21, color: c.etiquette },
-  count: {
-    position: 'absolute',
-    right: 8,
-    bottom: 5,
-    fontFamily: theme.fonts.main,
-    fontSize: 17,
-    color: c.feutre,
-  },
+  count: { fontFamily: theme.fonts.texte, fontSize: 15, color: c.feutre },
 });

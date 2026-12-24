@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme, type ShelfFilm } from '@spinema/shared';
 import { CartonForm } from '../../components/CartonForm';
+import { Icon } from '../../components/Icon';
 import { Jaquette } from '../../components/Jaquette';
 import { Key } from '../../components/Key';
 import { Note } from '../../components/Memo';
@@ -63,7 +64,7 @@ export default function CartonPage() {
   }, [id, key, attempt]);
 
   const close = useCallback(
-    () => (router.canGoBack() ? router.back() : router.replace('/etagere')),
+    () => (router.canGoBack() ? router.back() : router.replace('/categories')),
     [],
   );
 
@@ -106,7 +107,7 @@ export default function CartonPage() {
             onPress={close}
             style={styles.close}
           >
-            <Text style={styles.closeText}>✕</Text>
+            <Icon name="fermer" />
           </Pressable>
           {box ? (
             <>
@@ -131,17 +132,23 @@ export default function CartonPage() {
                   </View>
                 ))}
               </View>
-              {error ? <Note tone="error">{error}</Note> : null}
+              {error ? (
+                <Note tone="error" on="carton">
+                  {error}
+                </Note>
+              ) : null}
               {box.mine && !renaming ? (
                 <View style={styles.tools}>
-                  <TextLink label="Renommer" onPress={() => setRenaming(true)} />
-                  <TextLink label="Jeter le carton" onPress={throwAway} />
+                  <TextLink label="Renommer" ink onPress={() => setRenaming(true)} />
+                  <TextLink label="Jeter le carton" ink onPress={throwAway} />
                 </View>
               ) : null}
             </>
           ) : error ? (
             <View style={styles.state}>
-              <Note tone="error">{error}</Note>
+              <Note tone="error" on="carton">
+                {error}
+              </Note>
               <Key label="Réessayer" tone="dark" onPress={() => setAttempt((n) => n + 1)} />
             </View>
           ) : (
@@ -188,7 +195,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     elevation: 4,
   },
-  closeText: { fontFamily: theme.fonts.feutre, fontSize: 20, color: c.etiquette },
   title: {
     fontFamily: theme.fonts.feutre,
     fontSize: 30,

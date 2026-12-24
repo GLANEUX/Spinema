@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { theme } from '@spinema/shared';
+import { Icon } from './Icon';
+import type { IconName } from './icons';
 
 type Tone = 'big' | 'dark' | 'red' | 'green';
 
@@ -14,6 +16,7 @@ const TONES: Record<Tone, { face: string; edge: string; ink: string }> = {
 /** Physical key of the charte: a block with relief that sinks when pressed. */
 export function Key({
   label,
+  icon,
   onPress,
   tone = 'big',
   disabled = false,
@@ -21,6 +24,7 @@ export function Key({
   accessibilityHint,
 }: {
   label: string;
+  icon?: IconName;
   onPress: () => void;
   tone?: Tone;
   disabled?: boolean;
@@ -52,6 +56,7 @@ export function Key({
         },
       ]}
     >
+      {icon && !busy ? <Icon name={icon} size={26} color={t.ink} /> : null}
       <Text style={[styles.label, { color: t.ink }]}>{busy ? '…' : label}</Text>
     </Pressable>
   );
@@ -63,9 +68,11 @@ const styles = StyleSheet.create({
     borderRadius: theme.touche.rayon,
     paddingHorizontal: 16,
     paddingVertical: 12,
+    flexDirection: 'row',
+    gap: 10,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'stretch',
   },
-  label: { fontFamily: theme.fonts.imprime, fontSize: 17, textAlign: 'center' },
+  label: { fontFamily: theme.fonts.imprime, fontSize: 17, textAlign: 'center', flexShrink: 1 },
 });

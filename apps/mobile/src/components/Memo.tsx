@@ -31,13 +31,22 @@ export function Memo({
 export function Note({
   children,
   tone = 'plain',
+  on = 'paper',
 }: {
   children: ReactNode;
   tone?: 'plain' | 'error' | 'ok';
+  /** What it is written on: the red of an error only reads on paper. */
+  on?: 'paper' | 'wall' | 'carton';
 }) {
   return (
     <Text
-      style={[styles.note, tone === 'error' && styles.error, tone === 'ok' && styles.ok]}
+      style={[
+        styles.note,
+        tone === 'error' && styles.error,
+        tone === 'ok' && styles.ok,
+        on === 'wall' && styles.onWall,
+        on === 'carton' && styles.onCarton,
+      ]}
       accessibilityRole={tone === 'error' ? 'alert' : 'text'}
       accessibilityLiveRegion={tone === 'plain' ? 'none' : 'polite'}
     >
@@ -75,4 +84,6 @@ const styles = StyleSheet.create({
   note: { fontFamily: theme.fonts.texte, fontSize: 15, lineHeight: 21, color: '#4A443C' },
   error: { color: '#9B2C22', fontFamily: theme.fonts.texteFort },
   ok: { color: '#2F5F5C', fontFamily: theme.fonts.texteFort },
+  onWall: { color: '#FF9C8A', fontSize: 16, lineHeight: 22 },
+  onCarton: { color: c.feutre },
 });

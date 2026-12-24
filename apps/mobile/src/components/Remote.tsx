@@ -221,13 +221,13 @@ const styles = StyleSheet.create({
   group: { gap: 7 },
   print: {
     fontFamily: theme.fonts.texteFort,
-    fontSize: 12,
+    fontSize: 15,
     color: '#B6AEA6',
     textAlign: 'center',
   },
   keys: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
   key: {
-    minHeight: 44,
+    minHeight: theme.touche.zoneMin,
     minWidth: 52,
     justifyContent: 'center',
     alignItems: 'center',
@@ -239,9 +239,14 @@ const styles = StyleSheet.create({
   },
   keyOn: { backgroundColor: c.etiquette, borderBottomColor: '#9C8F72' },
   keyLocked: { opacity: 0.45 },
-  keyText: { fontFamily: theme.fonts.texteFort, fontSize: 14, color: c.etiquette },
+  keyText: { fontFamily: theme.fonts.texteFort, fontSize: 16, color: c.etiquette },
   keyTextOn: { color: c.feutre },
   keyTextLocked: { textDecorationLine: 'line-through' },
-  closeKey: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
-  closeText: { fontFamily: theme.fonts.main, fontSize: 18, color: c.poussiere },
+  closeKey: {
+    alignSelf: 'center',
+    minHeight: theme.touche.zoneMin,
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  closeText: { fontFamily: theme.fonts.main, fontSize: 20, color: c.etiquette },
 });

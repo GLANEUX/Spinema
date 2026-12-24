@@ -86,8 +86,8 @@ describe('Connexion', () => {
 
   it('shows the password on demand', async () => {
     await render(<SignIn />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Afficher le mot de passe' }));
-    expect(screen.getByRole('button', { name: 'Masquer le mot de passe' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Voir le mot de passe' }));
+    expect(screen.getByRole('button', { name: 'Cacher le mot de passe' })).toBeTruthy();
   });
 });
 

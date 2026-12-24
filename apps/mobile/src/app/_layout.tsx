@@ -30,11 +30,13 @@ export default function RootLayout() {
 
   // The session comes from expo-secure-store first, then from the API (docs/comptes.md).
   const { data: session, isPending } = authClient.useSession();
+  // The session kept on the phone opens the app at once, without waiting for the network: if the
+  // API then says it is over, the guard below goes back to the sign-in screen.
   // Only the first check holds the splash screen. Better Auth checks again each time the app comes
   // back to the front, and signed out that sets isPending: unmounting the Stack then would send
   // the person back to the sign-in screen, losing what they were typing.
   const known = useRef(false);
-  if (!isPending) known.current = true;
+  if (!isPending || session) known.current = true;
   const ready = (loaded || Boolean(error)) && known.current;
 
   useEffect(() => {
@@ -55,6 +57,7 @@ export default function RootLayout() {
           {/* The back of the box slides up over the tabs. */}
           <Stack.Screen name="film/[id]" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="carton/[id]" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="vus" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="connexion" />

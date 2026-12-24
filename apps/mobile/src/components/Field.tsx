@@ -10,13 +10,13 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { theme } from '@spinema/shared';
+import { Icon } from './Icon';
 
 /**
  * Labelled input written on a memo. The label is a sentence (no small capitals, see the charte).
  * Under the field: the error if there is one, otherwise the hint. A check mark inside the field
- * says it is right; for a password, the eye inside the field shows or hides it.
+ * says it is right; for a password, « Voir » inside the field shows it.
  */
 export const Field = forwardRef<
   TextInputInstance,
@@ -44,7 +44,7 @@ export const Field = forwardRef<
           ref={ref}
           accessibilityLabel={label}
           accessibilityHint={error}
-          placeholderTextColor="#8A8174"
+          placeholderTextColor="#6B6358"
           autoCorrect={false}
           {...input}
           secureTextEntry={secret && hidden}
@@ -59,23 +59,19 @@ export const Field = forwardRef<
         />
         <View style={styles.icons} pointerEvents="box-none">
           {showCheck && (
-            <Ionicons
-              name="checkmark-circle"
-              size={22}
-              color={OK}
-              accessibilityLabel="Valide"
-              style={styles.check}
-            />
+            <View style={styles.check} accessible accessibilityLabel="Valide">
+              <Icon name="ok" size={22} color={OK} />
+            </View>
           )}
           {secret && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={hidden ? 'Afficher le mot de passe' : 'Masquer le mot de passe'}
+              accessibilityLabel={hidden ? 'Voir le mot de passe' : 'Cacher le mot de passe'}
               onPress={() => setHidden((h) => !h)}
               hitSlop={4}
               style={styles.eye}
             >
-              <Ionicons name={hidden ? 'eye-outline' : 'eye-off-outline'} size={24} color={INK} />
+              <Text style={styles.eyeText}>{hidden ? 'Voir' : 'Cacher'}</Text>
             </Pressable>
           )}
         </View>
@@ -92,7 +88,6 @@ export const Field = forwardRef<
 });
 
 const c = theme.colors;
-const INK = c.feutre;
 const OK = '#2F5F5C';
 const ERROR = '#9B2C22';
 const styles = StyleSheet.create({
@@ -110,8 +105,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: c.feutre,
   },
-  withIcon: { paddingRight: 48 },
-  withTwoIcons: { paddingRight: 80 },
+  withIcon: { paddingRight: 72 },
+  withTwoIcons: { paddingRight: 104 },
   inputError: { borderColor: ERROR },
   inputOk: { borderColor: OK },
   icons: {
@@ -122,13 +117,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  check: { marginRight: 10 },
+  check: { marginRight: 8 },
+  eyeText: {
+    fontFamily: theme.fonts.texteFort,
+    fontSize: 15,
+    color: c.feutre,
+    textDecorationLine: 'underline',
+  },
   eye: {
     minHeight: theme.touche.zoneMin,
-    minWidth: theme.touche.zoneMin,
+    minWidth: 64,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  error: { fontFamily: theme.fonts.texteFort, fontSize: 14, color: ERROR },
-  hint: { fontFamily: theme.fonts.texte, fontSize: 14, lineHeight: 19, color: '#4A443C' },
+  error: { fontFamily: theme.fonts.texteFort, fontSize: 15, color: ERROR },
+  hint: { fontFamily: theme.fonts.texte, fontSize: 15, lineHeight: 20, color: '#4A443C' },
 });
