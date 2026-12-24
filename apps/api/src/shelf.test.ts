@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createDb, eq, schema, type Database } from '@spinema/db';
-import type { Category, CollectionSummary, ShelfFilm } from '@spinema/shared';
+import {
+  BOX_PREVIEWS,
+  type Category,
+  type CollectionSummary,
+  type ShelfFilm,
+} from '@spinema/shared';
 import { createAuth } from './auth';
 import { MAX_LISTED_FILMS } from './films';
 import { buildServer, type ServerDeps } from './server';
@@ -244,7 +249,7 @@ describe('collections', () => {
   it('creates, lists by name, renames and deletes', async () => {
     const me = await person();
     const dvd = await newCollection(me, '  DVD   du   salon ');
-    expect(dvd).toMatchObject({ name: 'DVD du salon', tmdbIds: [] });
+    expect(dvd).toMatchObject({ name: 'DVD du salon', tmdbIds: [], previews: [] });
     const horror = await newCollection(me, 'Soirée horreur');
     await newCollection(me, 'apéro');
 
@@ -314,6 +319,9 @@ describe('collections', () => {
     const res = await call('PUT', `/me/collections/${other.id}/films/1`, me);
     expect(res.statusCode).toBe(409);
     expect(res.json()).toMatchObject({ code: 'COLLECTIONS_FULL' });
+    const boxes = (await call('GET', '/me/collections', me)).json()
+      .collections as CollectionSummary[];
+    expect(boxes.find((b) => b.id === box.id)?.previews).toHaveLength(BOX_PREVIEWS);
     // Already there: nothing to add, nothing to refuse.
     expect((await call('PUT', `/me/collections/${box.id}/films/1`, me)).statusCode).toBe(200);
   });
@@ -380,6 +388,9 @@ describe('collections', () => {
       collections: CollectionSummary[];
     }>();
     expect(list.collections[0]?.tmdbIds).toEqual([2, 1]);
+    // The pictures drawn on the box, in the same order.
+    expect(list.collections[0]?.previews.map((f) => f.tmdbId)).toEqual([2, 1]);
+    expect(Object.keys(list.collections[0]!.previews[0]!).sort()).toEqual(['posterPath', 'tmdbId']);
     expect((await call('GET', '/films/2', me)).json()).toMatchObject({ collectionIds: [box.id] });
 
     expect((await call('DELETE', `/me/collections/${box.id}/films/2`, me)).statusCode).toBe(204);

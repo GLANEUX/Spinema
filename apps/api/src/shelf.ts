@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { and, desc, eq, inArray, schema, sql } from '@spinema/db';
 import {
   autoCategories,
+  BOX_PREVIEWS,
   type Category,
   type CollectionSummary,
   type ShelfFilm,
@@ -158,8 +159,10 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
           .select({
             collectionId: schema.collectionItem.collectionId,
             tmdbId: schema.collectionItem.tmdbId,
+            posterPath: schema.movie.posterPath,
           })
           .from(schema.collectionItem)
+          .innerJoin(schema.movie, eq(schema.movie.tmdbId, schema.collectionItem.tmdbId))
           .where(
             inArray(
               schema.collectionItem.collectionId,
@@ -169,10 +172,16 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
           .orderBy(desc(schema.collectionItem.addedAt))
       : [];
     const body: { collections: CollectionSummary[] } = {
-      collections: collections.map((c) => ({
-        ...c,
-        tmdbIds: items.filter((i) => i.collectionId === c.id).map((i) => i.tmdbId),
-      })),
+      collections: collections.map((c) => {
+        const films = items.filter((i) => i.collectionId === c.id);
+        return {
+          ...c,
+          tmdbIds: films.map((i) => i.tmdbId),
+          previews: films
+            .slice(0, BOX_PREVIEWS)
+            .map(({ tmdbId, posterPath }) => ({ tmdbId, posterPath })),
+        };
+      }),
     };
     return body;
   });
@@ -201,6 +210,7 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
       const collection: CollectionSummary = {
         ...(created as { id: string; name: string }),
         tmdbIds: [],
+        previews: [],
       };
       return reply.status(201).send({ collection });
     } catch (error) {

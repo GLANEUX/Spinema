@@ -1,414 +1,458 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Animated,
+  Easing,
+  Image,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { theme, tmdbImage, type CollectionSummary, type Film } from '@spinema/shared';
-import { CartonForm } from '../../components/CartonForm';
-import { CertBadge } from '../../components/CertBadge';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { theme, tmdbImage, type Film, type FilmSummary } from '@spinema/shared';
+import { BoxSheet } from '../../components/BoxSheet';
+import { CertPlate } from '../../components/CertBadge';
 import { Icon } from '../../components/Icon';
 import { Key } from '../../components/Key';
 import { Note } from '../../components/Memo';
-import { TextLink } from '../../components/TextLink';
-import {
-  addToCollection,
-  addToMyList,
-  createCollection,
-  getCollections,
-  getFilm,
-  markSeen,
-  messageOf,
-  removeFromCollection,
-  removeFromMyList,
-  unmarkSeen,
-} from '../../lib/films';
+import { PosterArt } from '../../components/Poster';
+import { Ticket } from '../../components/Ticket';
+import { WatchList } from '../../components/WatchList';
+import type { IconName } from '../../components/icons';
+import { knownFilm } from '../../lib/films';
+import { formatDay, formatNote, formatRuntime, listOf, sinceDate } from '../../lib/format';
+import { useFilmPage } from '../../lib/useFilmPage';
+import { useReduceMotion } from '../../lib/useReduceMotion';
 
-const formatNote = (n: number) => n.toFixed(1).replace('.', ',');
-const formatRuntime = (min: number) =>
-  min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
+const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-/** Film page: the back of the VHS box (mockup, « back »), over the tabs. */
+/**
+ * Film page: the back of the VHS box, coming up over the list. Its keys never close it: the cross,
+ * the dark around it and the phone's back key do.
+ */
 export default function FilmPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const tmdbId = Number(id);
-  const [film, setFilm] = useState<Film | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [boxes, setBoxes] = useState<CollectionSummary[]>([]);
-  const [creating, setCreating] = useState(false);
-
+  const page = useFilmPage(tmdbId);
+  const insets = useSafeAreaInsets();
+  const still = useReduceMotion();
+  const [filing, setFiling] = useState(false);
+  const boxesBefore = useRef<string[]>([]);
+  const rise = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    const ctrl = new AbortController();
-    setError(null);
-    getFilm(tmdbId, ctrl.signal)
-      .then(setFilm)
-      .catch((e: unknown) => {
-        if (!ctrl.signal.aborted) setError(messageOf(e));
-      });
-    // The boxes only help to file the film: without them the page still works.
-    getCollections(ctrl.signal)
-      .then(setBoxes)
-      .catch(() => {});
-    return () => ctrl.abort();
-  }, [tmdbId, attempt]);
+    Animated.timing(rise, {
+      toValue: 0,
+      duration: 260,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [rise]);
 
-  const close = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/')), []);
+  const { film } = page;
+  // What the list already showed, while the rest is on its way.
+  const cover: FilmSummary | undefined = film ?? knownFilm(tmdbId);
 
-  async function toggleList() {
-    if (!film) return;
-    setBusy(true);
-    setActionError(null);
-    try {
-      if (film.inMyList) await removeFromMyList(film.tmdbId);
-      else await addToMyList(film.tmdbId);
-      setFilm({ ...film, inMyList: !film.inMyList });
-    } catch (e) {
-      setActionError(messageOf(e));
-    }
-    setBusy(false);
+  function openBoxes() {
+    boxesBefore.current = film?.collectionIds ?? [];
+    page.dropTicket();
+    if (!page.boxes) void page.loadBoxes();
+    setFiling(true);
   }
-
-  async function toggleSeen() {
-    if (!film) return;
-    setActionError(null);
-    const seen = !film.seen;
-    setFilm({ ...film, seen });
-    try {
-      if (seen) await markSeen(film.tmdbId);
-      else await unmarkSeen(film.tmdbId);
-    } catch (e) {
-      setFilm({ ...film, seen: !seen });
-      setActionError(messageOf(e));
-    }
-  }
-
-  async function toggleBox(id: string) {
-    if (!film) return;
-    setActionError(null);
-    const inside = film.collectionIds.includes(id);
-    const before = film;
-    setFilm({
-      ...film,
-      collectionIds: inside
-        ? film.collectionIds.filter((c) => c !== id)
-        : [...film.collectionIds, id],
-    });
-    try {
-      if (inside) await removeFromCollection(id, film.tmdbId);
-      else await addToCollection(id, film.tmdbId);
-    } catch (e) {
-      setFilm(before);
-      setActionError(messageOf(e));
-    }
-  }
-
-  async function createBox(name: string) {
-    if (!film) return;
-    const box = await createCollection(name);
-    setBoxes((b) => [...b, box]);
-    setCreating(false);
-    await toggleBox(box.id);
+  function closeBoxes() {
+    setFiling(false);
+    page.tellBoxes(boxesBefore.current);
   }
 
   return (
-    <SafeAreaView style={styles.veil}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.back}>
+    <View style={styles.page}>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={close}
+        accessible={false}
+        importantForAccessibility="no"
+      />
+      <Animated.View
+        style={[
+          styles.case,
+          { marginTop: insets.top + 20 },
+          !still && {
+            transform: [
+              { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [0, 220] }) },
+            ],
+          },
+        ]}
+      >
+        <View style={styles.paper}>
+          <View style={styles.stripes}>
+            {[c.rouge, c.orange, c.moutarde, c.bleuVert].map((color) => (
+              <View key={color} style={{ flex: 1, backgroundColor: color }} />
+            ))}
+          </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Fermer"
+            accessibilityLabel="Fermer la fiche"
             onPress={close}
             style={styles.close}
           >
             <Icon name="fermer" />
           </Pressable>
-          {film ? (
-            <Content film={film} />
-          ) : error ? (
-            <View style={styles.state}>
-              <Note tone="error">{error}</Note>
-              <Key label="Réessayer" tone="dark" onPress={() => setAttempt((n) => n + 1)} />
-            </View>
-          ) : (
-            <Text style={styles.loading}>Je cherche la cassette…</Text>
-          )}
-          {film ? (
-            <View style={styles.actions}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: film.seen }}
-                accessibilityLabel={film.seen ? 'Vu, touche pour annuler' : 'Je l’ai vu'}
-                onPress={() => void toggleSeen()}
-                style={[styles.stamp, film.seen && styles.stampOn]}
-              >
-                <Text style={[styles.stampText, film.seen && styles.stampTextOn]}>
-                  {film.seen ? 'Vu ✓' : 'Je l’ai vu'}
-                </Text>
-              </Pressable>
-              <View style={styles.bins}>
-                <Text style={styles.binsTitle}>Ranger dans un carton</Text>
-                <View style={styles.tickets}>
-                  {boxes.map((box, i) => {
-                    const on = film.collectionIds.includes(box.id);
-                    return (
-                      <Pressable
-                        key={box.id}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: on }}
-                        accessibilityLabel={box.name}
-                        onPress={() => void toggleBox(box.id)}
-                        style={[
-                          styles.ticket,
-                          on && styles.ticketOn,
-                          { transform: [{ rotate: `${[-1.5, 1, -0.5][i % 3]}deg` }] },
-                        ]}
-                      >
-                        <Text style={styles.ticketText}>{on ? `✓ ${box.name}` : box.name}</Text>
-                      </Pressable>
-                    );
-                  })}
-                  {creating ? null : (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Nouveau carton"
-                      onPress={() => setCreating(true)}
-                      style={[styles.ticket, styles.ticketNew]}
-                    >
-                      <Text style={styles.ticketNewText}>+ nouveau</Text>
-                    </Pressable>
-                  )}
-                </View>
-                {creating ? (
-                  <CartonForm
-                    title="Nouveau carton"
-                    submitLabel="Créer et ranger"
-                    onSubmit={createBox}
-                    onCancel={() => setCreating(false)}
+          <ScrollView
+            contentContainerStyle={[
+              styles.scroll,
+              // The last lines can always be read above the ticket.
+              { paddingBottom: insets.bottom + (page.ticket ? 124 : 28) },
+            ]}
+          >
+            {cover ? (
+              // Already large: past this, long words would be cut in two.
+              <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={1.25}>
+                {cover.title}
+              </Text>
+            ) : null}
+            {film ? (
+              <Content film={film}>
+                <View style={styles.acts}>
+                  <Act
+                    label="À voir"
+                    icon="avoir"
+                    on={film.inMyList && !film.seen}
+                    onPress={page.toggleList}
                   />
+                  <Act label="Je l’ai vu" icon="vu" on={film.seen} onPress={page.toggleSeen} />
+                  <Act
+                    label="Dans un carton"
+                    icon="carton"
+                    on={film.collectionIds.length > 0}
+                    opens
+                    onPress={openBoxes}
+                  />
+                </View>
+                {page.actionError ? <Note tone="error">{page.actionError}</Note> : null}
+              </Content>
+            ) : (
+              <>
+                {cover ? (
+                  <View style={styles.poster}>
+                    <PosterArt film={cover} still />
+                  </View>
                 ) : null}
-              </View>
-              {actionError ? <Note tone="error">{actionError}</Note> : null}
-              <Key
-                label={film.inMyList ? 'Retirer de mon « À voir »' : 'Ajouter à mon « À voir »'}
-                tone={film.inMyList ? 'dark' : 'big'}
-                busy={busy}
-                onPress={() => void toggleList()}
-              />
-            </View>
-          ) : null}
+                {page.error ? (
+                  <>
+                    <Note tone="error">{page.error}</Note>
+                    <Key label="Réessayer" tone="dark" onPress={page.retry} />
+                  </>
+                ) : (
+                  <Text style={styles.body}>Je cherche la cassette…</Text>
+                )}
+              </>
+            )}
+          </ScrollView>
         </View>
-        <TextLink label="Remettre la cassette en rayon" light onPress={close} />
-      </ScrollView>
-    </SafeAreaView>
+      </Animated.View>
+      {page.ticket ? (
+        <View style={[styles.ticket, { bottom: insets.bottom + 18 }]}>
+          <Ticket message={page.ticket} onGone={page.dropTicket} />
+        </View>
+      ) : null}
+      <BoxSheet
+        visible={filing}
+        boxes={page.boxes}
+        inside={film?.collectionIds ?? []}
+        error={page.boxError ?? page.actionError}
+        onToggle={page.toggleBox}
+        onCreate={page.createBox}
+        onClose={closeBoxes}
+      />
+    </View>
   );
 }
 
-function Content({ film }: { film: Film }) {
-  const director = film.directors.map((d) => d.name).join(' et ');
-  const cast = film.cast
-    .slice(0, 4)
-    .map((p) => p.name)
-    .join(' · ');
-  const facts = [
-    film.genres.join(' · '),
-    film.year ? String(film.year) : null,
-    film.voteAverage ? `note ${formatNote(film.voteAverage)}/10` : null,
+/** Everything printed on the back of the box; `children` are the keys, in the middle. */
+function Content({ film, children }: { film: Film; children: ReactNode }) {
+  const origin = [
+    film.countryNames.join(', '),
+    film.releaseDate ? formatDay(film.releaseDate) : null,
   ].filter(Boolean);
+  const genres = listOf(film.genres.map((g) => g.toLocaleLowerCase('fr')));
+  const directors = listOf(film.directors.map((d) => d.name));
+  const cast = film.cast.slice(0, 4).map((p) => p.name);
   return (
     <>
-      <View style={styles.titles}>
-        <Text style={styles.title} accessibilityRole="header">
-          {film.title}
-        </Text>
-        {film.originalTitle !== film.title ? (
-          <Text style={styles.original}>{film.originalTitle}</Text>
-        ) : null}
-      </View>
-
-      <View style={styles.frames}>
-        {film.backdropPath ? (
-          <Image
-            source={{ uri: tmdbImage(film.backdropPath, 'w500') }}
-            style={[styles.frame, styles.still]}
-            accessibilityIgnoresInvertColors
-          />
-        ) : film.posterPath ? (
-          <Image
-            source={{ uri: tmdbImage(film.posterPath, 'w342') }}
-            style={[styles.frame, styles.still]}
-            resizeMode="cover"
-          />
-        ) : null}
-        {film.trailerYoutubeKey ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Voir la bande-annonce"
-            accessibilityHint="S’ouvre dans YouTube"
-            onPress={() =>
-              void Linking.openURL(
-                `https://www.youtube.com/watch?v=${encodeURIComponent(film.trailerYoutubeKey ?? '')}`,
-              )
-            }
-            style={[styles.frame, styles.trailer]}
-          >
-            <Text style={styles.play}>▶</Text>
-            <Text style={styles.trailerText}>bande-annonce</Text>
-          </Pressable>
+      <View style={styles.pictures}>
+        <View style={styles.poster}>
+          <PosterArt film={film} still />
+        </View>
+        {film.backdropPath || film.trailerYoutubeKey ? (
+          <View style={styles.side}>
+            {film.backdropPath ? (
+              <View style={styles.backdrop}>
+                <Image
+                  source={{ uri: tmdbImage(film.backdropPath, 'w500') }}
+                  style={StyleSheet.absoluteFill}
+                  accessibilityIgnoresInvertColors
+                />
+              </View>
+            ) : null}
+            {film.trailerYoutubeKey ? (
+              <Key
+                label="Bande-annonce"
+                icon="lecture"
+                compact
+                accessibilityHint="S’ouvre dans YouTube"
+                onPress={() =>
+                  void Linking.openURL(
+                    `https://www.youtube.com/watch?v=${encodeURIComponent(film.trailerYoutubeKey ?? '')}`,
+                  )
+                }
+              />
+            ) : null}
+          </View>
         ) : null}
       </View>
 
       <Text style={styles.synopsis}>{film.overview || 'Pas encore de résumé en français.'}</Text>
 
-      {director || cast || facts.length > 0 ? (
-        <View style={styles.billing}>
-          {director ? <Text style={styles.billingText}>Un film de {director}</Text> : null}
-          {cast ? <Text style={styles.billingBig}>avec {cast}</Text> : null}
-          {facts.length > 0 ? <Text style={styles.billingText}>{facts.join(' · ')}</Text> : null}
+      <View style={styles.facts}>
+        <CertPlate certification={film.certification} />
+        {film.runtime ? (
+          <Fact icon="duree" text={formatRuntime(film.runtime)} spoken="Durée" />
+        ) : null}
+        {film.voteAverage ? (
+          <Fact icon="note" text={`${formatNote(film.voteAverage)} sur 10`} spoken="Note" />
+        ) : null}
+        {film.year ? <Fact icon="sortie" text={String(film.year)} spoken="Sorti en" /> : null}
+      </View>
+
+      {children}
+
+      {film.watch ? (
+        <View style={styles.section}>
+          <Text style={styles.heading} accessibilityRole="header">
+            Où le regarder
+          </Text>
+          <WatchList offers={film.watch} />
         </View>
       ) : null}
 
-      <View style={styles.specs}>
-        <CertBadge certification={film.certification} />
-        {film.runtime ? <Text style={styles.box}>{formatRuntime(film.runtime)}</Text> : null}
-        {film.countries.length > 0 ? (
-          <Text style={styles.box}>{film.countries.join(' · ')}</Text>
-        ) : null}
-        <Text style={styles.box}>VHS Secam</Text>
+      {directors || cast.length > 0 || genres ? (
+        <View style={[styles.section, styles.credits]}>
+          {directors ? <Text style={styles.director}>Un film de {directors}</Text> : null}
+          {cast.length > 0 ? <Text style={styles.cast}>avec {cast.join(', ')}</Text> : null}
+          {genres ? (
+            <Text style={styles.genres}>{genres.charAt(0).toUpperCase() + genres.slice(1)}</Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      <View style={styles.small}>
+        <View style={styles.smallWords}>
+          {film.originalTitle !== film.title ? (
+            <Text style={styles.smallText}>Titre original : {film.originalTitle}</Text>
+          ) : null}
+          {origin.length > 0 ? <Text style={styles.smallText}>{origin.join(', ')}</Text> : null}
+          {film.addedAt && !film.seen ? (
+            <Text style={styles.smallText}>Ajouté {sinceDate(film.addedAt)}</Text>
+          ) : null}
+          <Text style={styles.smallText}>Fiche : TMDB</Text>
+        </View>
+        <Barcode />
       </View>
     </>
   );
 }
 
+/** One of the three keys of the page. Down, it is coloured and ticked: never by colour alone. */
+function Act({
+  label,
+  icon,
+  on,
+  opens = false,
+  onPress,
+}: {
+  label: string;
+  icon: IconName;
+  on: boolean;
+  /** Opens the sheet of boxes rather than switching on and off. */
+  opens?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole={opens ? 'button' : 'togglebutton'}
+      accessibilityState={opens ? undefined : { checked: on }}
+      accessibilityLabel={opens && on ? `${label}, déjà rangé` : label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.act, on && styles.actOn, pressed && styles.actDown]}
+    >
+      <Icon name={icon} size={26} color={c.feutre} />
+      <Text style={styles.actText}>{label}</Text>
+      {on ? (
+        <View style={styles.tick}>
+          <Icon name="ok" size={16} color={c.etiquette} />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function Fact({ icon, text, spoken }: { icon: IconName; text: string; spoken: string }) {
+  return (
+    <View style={styles.fact} accessible accessibilityLabel={`${spoken} ${text}`}>
+      <Icon name={icon} size={19} color={c.feutre} />
+      <Text style={styles.factText}>{text}</Text>
+    </View>
+  );
+}
+
+/** Bars of the barcode: where each starts, and how wide it is. */
+const BARS = [
+  [0, 3],
+  [6, 2],
+  [11, 5],
+  [19, 2],
+  [24, 3],
+  [31, 2],
+  [36, 6],
+  [45, 2],
+  [50, 3],
+  [57, 2],
+  [62, 5],
+  [70, 3],
+  [77, 2],
+  [82, 4],
+  [90, 2],
+  [95, 3],
+] as const;
+const Barcode = () => (
+  <Svg width={98} height={44} importantForAccessibility="no-hide-descendants">
+    <Path d={BARS.map(([x, w]) => `M${x} 0h${w}v44h-${w}z`).join('')} fill={theme.colors.feutre} />
+  </Svg>
+);
+
 const c = theme.colors;
-const PAPER = '#F1E8D4';
-const LINE = '#C9BCA3';
+const SOFT = '#4A443C';
 const styles = StyleSheet.create({
-  veil: { flex: 1, backgroundColor: c.mur },
-  scroll: { padding: 14, paddingTop: 24, gap: 12, alignItems: 'center' },
-  back: {
-    alignSelf: 'stretch',
-    backgroundColor: PAPER,
-    borderRadius: 3,
-    padding: 16,
-    gap: 12,
-    elevation: 8,
+  page: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.62)' },
+  case: {
+    flex: 1,
+    marginHorizontal: 12,
+    paddingTop: 8,
+    paddingRight: 8,
+    paddingLeft: 22,
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 6,
+    backgroundColor: '#14110F',
   },
+  paper: { flex: 1, backgroundColor: '#F1E8D4' },
+  stripes: { height: 16 },
   close: {
     position: 'absolute',
-    top: -14,
-    right: -6,
+    top: 26,
+    right: 10,
     zIndex: 2,
     width: theme.touche.zoneMin,
     height: theme.touche.zoneMin,
     borderRadius: theme.touche.zoneMin / 2,
-    backgroundColor: c.plastique,
+    backgroundColor: '#14110F',
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 4,
   },
-  state: { gap: 12, paddingTop: 24 },
-  loading: {
-    paddingVertical: 32,
-    textAlign: 'center',
-    fontFamily: theme.fonts.main,
-    fontSize: 22,
-    color: '#6B5E50',
-  },
-  titles: { paddingRight: 34, gap: 2 },
+  scroll: { paddingHorizontal: 14, paddingTop: 16, gap: 14 },
   title: {
+    minHeight: 44,
+    paddingRight: 52,
     fontFamily: theme.fonts.imprime,
-    fontSize: 30,
-    lineHeight: 36,
-    textTransform: 'uppercase',
-    color: '#1A1612',
+    fontSize: 32,
+    lineHeight: 35,
+    color: c.feutre,
   },
-  original: { fontFamily: theme.fonts.texte, fontStyle: 'italic', fontSize: 13, color: '#6B5E50' },
-  frames: { flexDirection: 'row', gap: 6 },
-  frame: { borderWidth: 2, borderColor: LINE },
-  still: { flex: 2, aspectRatio: 16 / 9, backgroundColor: '#111111' },
-  trailer: {
+  pictures: { flexDirection: 'row', gap: 10 },
+  poster: {
+    width: 106,
+    height: 156,
+    borderWidth: 3,
+    borderColor: c.feutre,
+    overflow: 'hidden',
+    backgroundColor: '#3A2F28',
+  },
+  side: { flex: 1, gap: 10 },
+  backdrop: {
     flex: 1,
-    aspectRatio: undefined,
-    minHeight: theme.touche.zoneMin,
-    backgroundColor: '#111111',
+    minHeight: 82,
+    borderWidth: 3,
+    borderColor: c.feutre,
+    overflow: 'hidden',
+    backgroundColor: '#3A2F28',
+  },
+  body: { fontFamily: theme.fonts.texte, fontSize: 17, lineHeight: 24, color: c.feutre },
+  synopsis: { fontFamily: theme.fonts.texte, fontSize: 17, lineHeight: 24, color: c.feutre },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  fact: {
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 9,
+    borderWidth: 2,
+    borderColor: c.feutre,
+  },
+  factText: { fontFamily: theme.fonts.texteFort, fontSize: 15, color: c.feutre },
+  acts: { flexDirection: 'row', gap: 10 },
+  act: {
+    flex: 1,
+    minHeight: 78,
+    paddingHorizontal: 3,
+    paddingVertical: 8,
+    borderWidth: 3,
+    borderColor: c.feutre,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 5,
   },
-  play: { fontSize: 18, color: c.etiquette },
-  trailerText: { fontFamily: theme.fonts.main, fontSize: 16, color: c.etiquette },
-  synopsis: { fontFamily: theme.fonts.texte, fontSize: 15, lineHeight: 22, color: '#1A1612' },
-  billing: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: LINE,
-    paddingVertical: 8,
-    gap: 3,
-  },
-  billingText: {
+  actOn: { backgroundColor: c.bleuVert },
+  actDown: { transform: [{ translateY: 2 }] },
+  actText: {
     fontFamily: theme.fonts.texteFort,
-    fontSize: 11,
-    textTransform: 'uppercase',
+    fontSize: 14,
+    lineHeight: 17,
     textAlign: 'center',
-    color: '#3A3128',
+    color: c.feutre,
   },
-  billingBig: {
+  tick: {
+    position: 'absolute',
+    top: -9,
+    right: -7,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: c.feutre,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  section: { borderTopWidth: 3, borderTopColor: c.feutre, paddingTop: 12, gap: 8 },
+  heading: { fontFamily: theme.fonts.imprime, fontSize: 19, color: c.feutre },
+  credits: { borderBottomWidth: 3, borderBottomColor: c.feutre, paddingBottom: 12, gap: 5 },
+  director: {
     fontFamily: theme.fonts.texteFort,
-    fontSize: 15,
-    textTransform: 'uppercase',
+    fontSize: 17,
     textAlign: 'center',
-    color: '#3A3128',
+    color: c.feutre,
   },
-  specs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  box: {
-    borderWidth: 1.5,
-    borderColor: '#1A1612',
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    fontFamily: theme.fonts.texteFort,
-    fontSize: 11,
-    textTransform: 'uppercase',
-    color: '#1A1612',
+  cast: {
+    fontFamily: theme.fonts.texte,
+    fontSize: 16,
+    lineHeight: 22,
+    textAlign: 'center',
+    color: c.feutre,
   },
-  actions: { gap: 14 },
-  stamp: {
-    alignSelf: 'flex-start',
-    minHeight: theme.touche.zoneMin,
-    justifyContent: 'center',
-    borderWidth: 3,
-    borderColor: '#B2362A',
-    borderRadius: 4,
-    paddingHorizontal: 14,
-    transform: [{ rotate: '-2deg' }],
-  },
-  stampOn: { backgroundColor: '#B2362A' },
-  stampText: {
-    fontFamily: theme.fonts.imprime,
-    fontSize: 19,
-    textTransform: 'uppercase',
-    color: '#B2362A',
-  },
-  stampTextOn: { color: PAPER },
-  bins: { gap: 8 },
-  binsTitle: { fontFamily: theme.fonts.main, fontSize: 20, color: '#4A443C' },
-  tickets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  ticket: {
-    minHeight: theme.touche.zoneMin,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 3,
-    backgroundColor: '#E7DCC2',
-    borderBottomWidth: 2,
-    borderBottomColor: '#B9AB8A',
-  },
-  ticketOn: { backgroundColor: c.carton, borderBottomColor: '#7A5C38' },
-  ticketText: { fontFamily: theme.fonts.feutre, fontSize: 15, color: c.feutre },
-  ticketNew: {
-    backgroundColor: 'transparent',
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: '#B9AB8A',
-  },
-  ticketNewText: { fontFamily: theme.fonts.main, fontSize: 18, color: '#4A443C' },
+  genres: { fontFamily: theme.fonts.texte, fontSize: 15, textAlign: 'center', color: SOFT },
+  small: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  smallWords: { flex: 1, gap: 3 },
+  smallText: { fontFamily: theme.fonts.texte, fontSize: 15, lineHeight: 21, color: c.feutre },
+  ticket: { position: 'absolute', left: 14, right: 14 },
 });

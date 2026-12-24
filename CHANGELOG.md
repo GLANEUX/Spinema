@@ -9,6 +9,12 @@ La refonte de l'app commence. Elle s'installe sous le nom « Spinema refonte »,
 - Cinq onglets : À voir, Catégories, Piocher au milieu, Rechercher et Moi.
 - Les films déjà vus quittent la page principale : ils sont dans Moi.
 - Les icônes de Spinema, et Bobine, la mascotte, sur les pages vides.
+- « À voir » en affiches ou en tranches couchées, au choix ; les titres trop longs glissent pour se lire en entier.
+- Une télécommande pour trier : date d'ajout, titre, durée, note ou année, dans les deux sens.
+- La fiche d'un film est le dos de sa boîte : elle s'ouvre par-dessus la liste, et ses touches ne la ferment plus.
+- « Où le regarder » : les plateformes en France, d'après JustWatch.
+- Un ticket dit ce qui vient de se passer, avec « Annuler ».
+- Un film se range dans plusieurs cartons d'un coup, ou dans un nouveau, depuis sa fiche.
 - Des textes plus lisibles et des touches plus grandes.
 - L'app s'ouvre tout de suite, sans attendre le réseau, après la première connexion.
 

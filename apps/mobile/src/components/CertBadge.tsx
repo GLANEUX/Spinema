@@ -38,7 +38,19 @@ export function CertBadge({
   );
 }
 
+/** The same visa in full words, as a plate on the back of the box. */
+export function CertPlate({ certification }: { certification: Certification | null }) {
+  const { face, ink } = certification ? COLOR[certification] : UNRATED;
+  return (
+    <View style={[styles.plate, { backgroundColor: face }]}>
+      <Text style={[styles.plateText, { color: ink }]}>{certificationLabel(certification)}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  plate: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 6 },
+  plateText: { fontFamily: theme.fonts.texteFort, fontSize: 15 },
   disc: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   text: { fontFamily: theme.fonts.imprime },
 });

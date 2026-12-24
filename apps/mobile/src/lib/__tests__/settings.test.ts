@@ -1,5 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
-import { loadSound, saveSound } from '../settings';
+import {
+  DEFAULT_LIST,
+  loadListSettings,
+  loadSound,
+  saveListSettings,
+  saveSound,
+} from '../settings';
 
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(),
@@ -23,5 +29,27 @@ describe('sound setting', () => {
     expect(await loadSound()).toBe(true);
     store.setItemAsync.mockRejectedValueOnce(new Error('keystore'));
     await expect(saveSound(true)).resolves.toBeUndefined();
+  });
+});
+
+describe('how « À voir » is shown', () => {
+  it('is remembered, and forgiven when unreadable', async () => {
+    const get = SecureStore.getItemAsync as jest.Mock;
+    get.mockResolvedValueOnce(null);
+    expect(await loadListSettings()).toEqual(DEFAULT_LIST);
+    get.mockResolvedValueOnce('{"view":"tranches","sort":{"key":"note","reversed":true}}');
+    expect(await loadListSettings()).toEqual({
+      view: 'tranches',
+      sort: { key: 'note', reversed: true },
+    });
+    get.mockResolvedValueOnce('{"view":"mur","sort":{"key":"couleur"}}');
+    expect(await loadListSettings()).toEqual(DEFAULT_LIST);
+    get.mockResolvedValueOnce('pas du JSON');
+    expect(await loadListSettings()).toEqual(DEFAULT_LIST);
+    const set = SecureStore.setItemAsync as jest.Mock;
+    await saveListSettings(DEFAULT_LIST);
+    expect(set).toHaveBeenLastCalledWith('spinema_a_voir', JSON.stringify(DEFAULT_LIST));
+    set.mockRejectedValueOnce(new Error('keystore'));
+    await expect(saveListSettings(DEFAULT_LIST)).resolves.toBeUndefined();
   });
 });

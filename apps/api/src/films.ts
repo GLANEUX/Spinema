@@ -14,10 +14,20 @@ import {
   type Film,
   type FilmSearch,
   type FilmSummary,
+  type ListedFilm,
+  type WatchKind,
+  type WatchOffer,
 } from '@spinema/shared';
 import { fail, sessionUser } from './accounts';
 import type { Auth } from './auth';
-import { MAX_TMDB_PAGE, TmdbUnavailable, type FoundIds, type Tmdb, type TmdbMovie } from './tmdb';
+import {
+  MAX_TMDB_PAGE,
+  TmdbUnavailable,
+  type FoundIds,
+  type Tmdb,
+  type TmdbCountryOffers,
+  type TmdbMovie,
+} from './tmdb';
 
 /** A cached film is asked again to TMDB after a week (titles, posters, trailers change). */
 export const FILM_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
@@ -43,8 +53,50 @@ export function pickTrailer(videos: TmdbMovie['videos']['results']): string | nu
   return best?.key ?? null;
 }
 
+const OFFER_KINDS: [keyof TmdbCountryOffers, WatchKind][] = [
+  ['flatrate', 'abonnement'],
+  ['free', 'gratuit'],
+  ['ads', 'pub'],
+  ['rent', 'location'],
+  ['buy', 'achat'],
+];
+/** Beyond this, the list helps nobody choose. */
+const MAX_OFFERS = 12;
+
+/** Each platform once, with every way it offers the film: subscriptions first, then the known ones. */
+export function pickOffers(country: TmdbCountryOffers | undefined): WatchOffer[] {
+  const byId = new Map<number, WatchOffer>();
+  for (const [key, kind] of OFFER_KINDS) {
+    const list = [...(country?.[key] ?? [])].sort(
+      (a, b) => a.display_priority - b.display_priority,
+    );
+    for (const p of list) {
+      const known = byId.get(p.provider_id);
+      if (known) known.kinds.push(kind);
+      else
+        byId.set(p.provider_id, {
+          id: p.provider_id,
+          name: p.provider_name,
+          logoPath: p.logo_path ?? null,
+          kinds: [kind],
+        });
+    }
+  }
+  const offers = [...byId.values()];
+  // « Netflix Standard with Ads » next to « Netflix »: the same platform for the person.
+  const isPlanOf = (plan: WatchOffer, main: WatchOffer) =>
+    plan.name.startsWith(`${main.name} `) && plan.kinds.every((k) => main.kinds.includes(k));
+  return offers.filter((o) => !offers.some((other) => isPlanOf(o, other))).slice(0, MAX_OFFERS);
+}
+
+const REGIONS = new Intl.DisplayNames(['fr'], { type: 'region', fallback: 'none' });
+/** French names of ISO country codes, the unknown ones left out. */
+export const countryNames = (codes: string[]): string[] =>
+  codes.flatMap((code) => (/^[A-Z]{2}$/.test(code) ? (REGIONS.of(code) ?? []) : []));
+
 /** A TMDB film as stored in the cache. */
 export function toRow(movie: TmdbMovie, refreshedAt: Date): MovieRow {
+  const offers = movie['watch/providers'];
   const releaseDate = movie.release_date || null;
   return {
     tmdbId: movie.id,
@@ -68,6 +120,7 @@ export function toRow(movie: TmdbMovie, refreshedAt: Date): MovieRow {
       .map(({ id, name, character }) => ({ id, name, character: character ?? '' })),
     certification: frenchCertification(movie.release_dates.results),
     trailerYoutubeKey: pickTrailer(movie.videos.results),
+    watchOffers: offers ? pickOffers(offers.results.FR) : null,
     refreshedAt,
   };
 }
@@ -263,12 +316,13 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
     return rows.map((r) => r.id);
   }
 
-  async function inMyList(spaceId: string, tmdbId: number) {
+  /** When the film joined this space's « À voir », or null. */
+  async function listedAt(spaceId: string, tmdbId: number) {
     const [row] = await db
-      .select({ id: schema.libraryItem.id })
+      .select({ at: schema.libraryItem.createdAt })
       .from(schema.libraryItem)
       .where(and(eq(schema.libraryItem.spaceId, spaceId), eq(schema.libraryItem.tmdbId, tmdbId)));
-    return Boolean(row);
+    return row?.at ?? null;
   }
 
   app.get(
@@ -335,6 +389,11 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
     if (!user) return reply;
     const row = await visibleFilm(reply, user, params.data.tmdbId);
     if (!row) return reply;
+    const [addedAt, seen, collectionIds] = await Promise.all([
+      listedAt(user.spaceId, row.tmdbId),
+      hasSeen(user.id, row.tmdbId),
+      collectionsWith(user.spaceId, row.tmdbId),
+    ]);
     const film: Film = {
       ...summary(row),
       releaseDate: row.releaseDate,
@@ -345,12 +404,15 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
       voteAverage: row.voteAverage,
       originalLanguage: row.originalLanguage,
       countries: row.countries,
+      countryNames: countryNames(row.countries),
       directors: row.directors,
       cast: row.cast,
       trailerYoutubeKey: row.trailerYoutubeKey,
-      inMyList: await inMyList(user.spaceId, row.tmdbId),
-      seen: await hasSeen(user.id, row.tmdbId),
-      collectionIds: await collectionsWith(user.spaceId, row.tmdbId),
+      watch: row.watchOffers,
+      inMyList: addedAt !== null,
+      addedAt: addedAt?.toISOString() ?? null,
+      seen,
+      collectionIds,
     };
     return film;
   });
@@ -363,6 +425,8 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
     const rows = await db
       .select({
         movie: summaryColumns,
+        runtime: schema.movie.runtime,
+        voteAverage: schema.movie.voteAverage,
         addedAt: schema.libraryItem.createdAt,
         seenAt: schema.watched.watchedAt,
       })
@@ -378,8 +442,10 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
       .where(eq(schema.libraryItem.spaceId, user.spaceId))
       .orderBy(desc(schema.libraryItem.createdAt));
     return {
-      films: rows.map(({ movie, addedAt, seenAt }) => ({
+      films: rows.map(({ movie, runtime, voteAverage, addedAt, seenAt }): ListedFilm => ({
         ...summary(movie),
+        runtime,
+        voteAverage,
         addedAt: addedAt.toISOString(),
         seen: seenAt !== null,
       })),

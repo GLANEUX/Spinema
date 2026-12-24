@@ -6,6 +6,7 @@ import type {
   Film,
   FilmSearch,
   FilmSummary,
+  ListedFilm,
   MachineSetup,
   NowShowing,
   ShelfFilm,
@@ -27,11 +28,44 @@ export class FilmsError extends Error {
 export const OFFLINE = 'Pas de réseau. Vérifie ta connexion et réessaie.';
 export const UNKNOWN = 'Une erreur est survenue. Réessaie dans un instant.';
 
+let changes: Promise<void> | null = null;
+/** A list waits this long at most for the changes on their way: a bad network never freezes it. */
+const MAX_WAIT = 3000;
+
+/** Does the changes one after the other, whatever page asked for them. */
+export function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const done = (changes ?? Promise.resolve()).then(work);
+  const over: Promise<void> = done
+    .then(
+      () => {},
+      () => {},
+    )
+    .then(() => {
+      if (changes === over) changes = null;
+    });
+  changes = over;
+  return done;
+}
+
+/** « Je l'ai vu », then straight back to the list: the list must already know. */
+async function changesDone() {
+  if (!changes) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    changes,
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, MAX_WAIT);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
 /** Calls the Spinema API with the session cookie (expo-secure-store), never TMDB directly. */
 async function request<T>(
   path: string,
   { method = 'GET', signal, body }: { method?: string; signal?: AbortSignal; body?: object } = {},
 ): Promise<T> {
+  if (method === 'GET') await changesDone();
   const cookie = await authClient.getCookie();
   let res: Response;
   try {
@@ -63,10 +97,34 @@ async function request<T>(
   return answer as T;
 }
 
-export type ListedFilm = ShelfFilm & { addedAt: string };
+const known = new Map<number, FilmSummary>();
+/** Films remembered at once: far more than anybody scrolls through in one evening. */
+const MAX_KNOWN = 1000;
+
+/** Keeps what the lists showed: a film's page opens with its title and poster already there. */
+function remember<T extends FilmSummary>(films: T[]): T[] {
+  for (const film of films) {
+    known.delete(film.tmdbId);
+    known.set(film.tmdbId, film);
+  }
+  for (const id of known.keys()) {
+    if (known.size <= MAX_KNOWN) break;
+    known.delete(id);
+  }
+  return films;
+}
+
+/** The title and poster of a film seen in a list since the app opened. */
+export const knownFilm = (tmdbId: number): FilmSummary | undefined => known.get(tmdbId);
+
+async function search(path: string, signal?: AbortSignal): Promise<FilmSearch> {
+  const found = await request<FilmSearch>(path, { signal });
+  remember(found.results);
+  return found;
+}
 
 export const searchFilms = (query: string, page: number, signal?: AbortSignal) =>
-  request<FilmSearch>(`/films/search?q=${encodeURIComponent(query)}&page=${page}`, { signal });
+  search(`/films/search?q=${encodeURIComponent(query)}&page=${page}`, signal);
 
 export interface Shelf {
   list: DiscoverList;
@@ -79,14 +137,14 @@ export function discoverFilms(shelf: Shelf, page: number, signal?: AbortSignal) 
   const params = new URLSearchParams({ list: shelf.list, page: String(page) });
   if (shelf.genre !== null) params.set('genre', String(shelf.genre));
   if (shelf.decade !== null) params.set('decade', shelf.decade);
-  return request<FilmSearch>(`/films/discover?${params.toString()}`, { signal });
+  return search(`/films/discover?${params.toString()}`, signal);
 }
 
 export const getFilm = (tmdbId: number, signal?: AbortSignal) =>
   request<Film>(`/films/${tmdbId}`, { signal });
 
 export const getMyList = async (signal?: AbortSignal) =>
-  (await request<{ films: ListedFilm[] }>('/me/a-voir', { signal })).films;
+  remember((await request<{ films: ListedFilm[] }>('/me/a-voir', { signal })).films);
 
 export const addToMyList = (tmdbId: number) =>
   request<{ film: FilmSummary }>(`/me/a-voir/${tmdbId}`, { method: 'PUT' });
@@ -100,7 +158,9 @@ export const markSeen = (tmdbId: number) =>
   request<{ film: ShelfFilm }>(`/me/vus/${tmdbId}`, { method: 'PUT' });
 
 export const getSeen = async (signal?: AbortSignal) =>
-  (await request<{ films: (ShelfFilm & { seenAt: string })[] }>('/me/vus', { signal })).films;
+  remember(
+    (await request<{ films: (ShelfFilm & { seenAt: string })[] }>('/me/vus', { signal })).films,
+  );
 
 export const unmarkSeen = (tmdbId: number) =>
   request<void>(`/me/vus/${tmdbId}`, { method: 'DELETE' });
@@ -132,11 +192,14 @@ export const renameCollection = async (id: string, name: string) =>
 export const deleteCollection = (id: string) =>
   request<void>(`/me/collections/${id}`, { method: 'DELETE' });
 
-export const getCollection = (id: string, signal?: AbortSignal) =>
-  request<{ collection: { id: string; name: string }; films: ShelfFilm[] }>(
+export async function getCollection(id: string, signal?: AbortSignal) {
+  const box = await request<{ collection: { id: string; name: string }; films: ShelfFilm[] }>(
     `/me/collections/${id}`,
     { signal },
   );
+  remember(box.films);
+  return box;
+}
 
 export const addToCollection = (id: string, tmdbId: number) =>
   request<{ film: FilmSummary }>(`/me/collections/${id}/films/${tmdbId}`, { method: 'PUT' });

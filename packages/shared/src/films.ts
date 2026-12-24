@@ -96,6 +96,18 @@ export interface Person {
   name: string;
 }
 
+/** How a platform offers a film, the cheapest for the person first. */
+export const WATCH_KINDS = ['abonnement', 'gratuit', 'pub', 'location', 'achat'] as const;
+export type WatchKind = (typeof WATCH_KINDS)[number];
+
+/** A platform showing a film in France (JustWatch data, through TMDB). */
+export interface WatchOffer {
+  id: number;
+  name: string;
+  logoPath: string | null;
+  kinds: WatchKind[];
+}
+
 /** The whole film page. */
 export interface Film extends FilmSummary {
   releaseDate: string | null;
@@ -106,12 +118,18 @@ export interface Film extends FilmSummary {
   voteAverage: number | null;
   originalLanguage: string | null;
   countries: string[];
+  /** The same countries, by their French names. */
+  countryNames: string[];
   directors: Person[];
   cast: (Person & { character: string })[];
   /** YouTube video id of the trailer, French first. */
   trailerYoutubeKey: string | null;
+  /** « Où le regarder », always shown with its source, JustWatch; null when nobody knows. */
+  watch: WatchOffer[] | null;
   /** In the signed-in person's « À voir ». */
   inMyList: boolean;
+  /** When it joined that list. */
+  addedAt: string | null;
   /** The signed-in person has seen it (PLAN.md « Vu / pas vu »). */
   seen: boolean;
   /** Ids of the signed-in person's collections holding it. */
@@ -123,11 +141,22 @@ export interface ShelfFilm extends FilmSummary {
   seen: boolean;
 }
 
-/** A collection, with its films' ids (newest first) for the box's preview. */
+/** A film of my « À voir », with what the list can be sorted by. */
+export interface ListedFilm extends ShelfFilm {
+  addedAt: string;
+  runtime: number | null;
+  voteAverage: number | null;
+}
+
+/** Posters sticking out of a box, at most. */
+export const BOX_PREVIEWS = 4;
+
+/** A collection, with its films' ids (newest first) and the posters of the first ones. */
 export interface CollectionSummary {
   id: string;
   name: string;
   tmdbIds: number[];
+  previews: { tmdbId: number; posterPath: string | null }[];
 }
 
 export interface FilmSearch {
@@ -155,7 +184,7 @@ export type DecadeKey = (typeof DECADES)[number]['key'];
 /** Address of a TMDB image (posters: w342, backdrops: w780). */
 export const tmdbImage = (
   path: string,
-  size: 'w185' | 'w342' | 'w500' | 'w780' | 'original' = 'w342',
+  size: 'w92' | 'w185' | 'w342' | 'w500' | 'w780' | 'original' = 'w342',
 ) => `https://image.tmdb.org/t/p/${size}${path}`;
 
 /** A film the machine may draw: what its filters need, and where it comes from. */

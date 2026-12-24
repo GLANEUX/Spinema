@@ -1,10 +1,7 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme, tmdbImage, type FilmSummary } from '@spinema/shared';
 import { CertBadge, certificationLabel } from './CertBadge';
-
-/** Label colour of a film, always the same for the same film. */
-export const labelColor = (tmdbId: number) =>
-  theme.colors.etiquettes[tmdbId % theme.colors.etiquettes.length] as string;
+import { labelColor } from './Poster';
 
 /** A VHS box seen from the front: the poster in its plastic case (mockup, « jaq »). */
 export function Jaquette({

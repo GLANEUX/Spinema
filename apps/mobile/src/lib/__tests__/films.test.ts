@@ -15,6 +15,8 @@ import {
   renameCollection,
   unmarkSeen,
   getMyList,
+  inTurn,
+  knownFilm,
   messageOf,
   removeFromMyList,
   searchFilms,
@@ -151,5 +153,55 @@ describe('films client', () => {
     const abort = new Error('aborted');
     fetchMock.mockRejectedValueOnce(abort);
     await expect(getFilm(1, ctrl.signal)).rejects.toBe(abort);
+  });
+
+  it('remembers the films a list showed, the last thousand of them', async () => {
+    const film = (tmdbId: number) => ({ tmdbId, title: `Film ${tmdbId}` });
+    fetchMock.mockResolvedValueOnce(answer(200, { films: [film(1), film(2)] }));
+    await getMyList();
+    expect(knownFilm(1)).toEqual(film(1));
+    expect(knownFilm(9999)).toBeUndefined();
+    fetchMock.mockResolvedValueOnce(
+      answer(200, {
+        page: 1,
+        totalPages: 1,
+        results: Array.from({ length: 999 }, (_, i) => film(100 + i)),
+      }),
+    );
+    await searchFilms('x', 1);
+    expect(knownFilm(1)).toBeUndefined();
+    expect(knownFilm(2)).toEqual(film(2));
+    expect(knownFilm(1098)).toEqual(film(1098));
+  });
+
+  it('reads a list only once the changes on their way are over', async () => {
+    const log: string[] = [];
+    fetchMock.mockImplementation(async (url, init) => {
+      const name = `${init?.method} ${String(url).split('/').pop()}`;
+      log.push(name);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (name === 'PUT 2') return answer(500);
+      return answer(200, { films: [] });
+    });
+    const first = inTurn(() => markSeen(1));
+    const refused = expect(inTurn(() => markSeen(2))).rejects.toBeInstanceOf(FilmsError);
+    await getMyList();
+    expect(log).toEqual(['PUT 1', 'PUT 2', 'GET a-voir']);
+    await Promise.all([first, refused]);
+  });
+
+  it('does not wait for ever when a change hangs', async () => {
+    jest.useFakeTimers();
+    let free = () => {};
+    const stuck = inTurn(() => new Promise<void>((resolve) => (free = resolve)));
+    fetchMock.mockResolvedValue(answer(200, { films: [] }));
+    const list = getMyList();
+    await jest.advanceTimersByTimeAsync(2900);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(200);
+    await expect(list).resolves.toEqual([]);
+    free();
+    await stuck;
+    jest.useRealTimers();
   });
 });

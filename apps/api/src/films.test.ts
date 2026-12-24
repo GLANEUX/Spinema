@@ -2,7 +2,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createDb, eq, schema, type Database } from '@spinema/db';
 import { createAuth } from './auth';
-import { FILM_FRESH_MS, createFilmCache, pickTrailer, toRow } from './films';
+import {
+  countryNames,
+  FILM_FRESH_MS,
+  createFilmCache,
+  pickOffers,
+  pickTrailer,
+  toRow,
+} from './films';
 import { buildServer, type ServerDeps } from './server';
 import {
   TmdbUnavailable,
@@ -40,6 +47,13 @@ const catalogue = new Map<number, TmdbMovie>([
       },
       videos: {
         results: [{ key: 'fr-trailer', site: 'YouTube', type: 'Trailer', iso_639_1: 'fr' }],
+      },
+      runtime: 100,
+      vote_average: 7.9,
+      'watch/providers': {
+        results: {
+          FR: { flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: '/n.jpg' }] },
+        },
       },
       ...rated('TP'),
     }),
@@ -196,6 +210,53 @@ describe('film data', () => {
   });
 });
 
+describe('where to watch', () => {
+  const offer = (id: number, name: string, display_priority = 1) => ({
+    provider_id: id,
+    provider_name: name,
+    logo_path: id === 3 ? null : `/${id}.jpg`,
+    display_priority,
+  });
+  const none = { flatrate: [], free: [], ads: [], rent: [], buy: [] };
+
+  it('names each platform once, subscriptions first, with all its ways', () => {
+    const offers = pickOffers({
+      ...none,
+      flatrate: [offer(1, 'Canal+', 9), offer(8, 'Netflix', 2)],
+      rent: [offer(2, 'Apple TV'), offer(3, 'Orange VOD')],
+      buy: [offer(2, 'Apple TV')],
+    });
+    expect(offers).toEqual([
+      { id: 8, name: 'Netflix', logoPath: '/8.jpg', kinds: ['abonnement'] },
+      { id: 1, name: 'Canal+', logoPath: '/1.jpg', kinds: ['abonnement'] },
+      { id: 2, name: 'Apple TV', logoPath: '/2.jpg', kinds: ['location', 'achat'] },
+      { id: 3, name: 'Orange VOD', logoPath: null, kinds: ['location'] },
+    ]);
+    expect(pickOffers(undefined)).toEqual([]);
+  });
+
+  it('drops the plans of a platform already there, not another service of the same brand', () => {
+    const offers = pickOffers({
+      ...none,
+      flatrate: [
+        offer(8, 'Netflix'),
+        offer(1796, 'Netflix Standard with Ads'),
+        offer(350, 'Apple TV Plus'),
+      ],
+      rent: [offer(2, 'Apple TV')],
+    });
+    expect(offers.map((o) => o.name)).toEqual(['Netflix', 'Apple TV Plus', 'Apple TV']);
+  });
+
+  it('writes countries in French, without the unknown ones', () => {
+    expect(countryNames(['US', 'FR', 'JP', 'XC', 'us', ''])).toEqual([
+      'États-Unis',
+      'France',
+      'Japon',
+    ]);
+  });
+});
+
 describe('film cache', () => {
   it('asks TMDB once a week, and keeps the old copy when TMDB is down', async () => {
     let clock = new Date('2030-01-01T00:00:00Z');
@@ -267,7 +328,11 @@ describe('search and film page', () => {
       genres: ['Animation', 'Fantastique'],
       directors: [{ name: 'Henry Selick' }],
       trailerYoutubeKey: 'fr-trailer',
+      countries: ['US'],
+      countryNames: ['États-Unis'],
+      watch: [{ id: 8, name: 'Netflix', logoPath: '/n.jpg', kinds: ['abonnement'] }],
       inMyList: false,
+      addedAt: null,
     });
     expect((await get('/films/404', cookie)).statusCode).toBe(404);
     expect((await get('/films/abc', cookie)).statusCode).toBe(404);
@@ -374,11 +439,22 @@ describe('my « À voir »', () => {
     expect((await put(1, cookie)).statusCode).toBe(200);
     await put(2, cookie);
     expect(await list(cookie)).toEqual([2, 1]);
-    expect((await get('/films/1', cookie)).json().inMyList).toBe(true);
+    expect((await get('/films/1', cookie)).json()).toMatchObject({
+      inMyList: true,
+      addedAt: expect.stringMatching(/^\d{4}-/),
+    });
     expect((await del(1, cookie)).statusCode).toBe(204);
     expect((await del(1, cookie)).statusCode).toBe(204);
     expect(await list(cookie)).toEqual([2]);
-    expect((await get('/me/a-voir', cookie)).json().films[0].addedAt).toMatch(/^\d{4}-/);
+    await put(1, cookie);
+    // What the list is sorted by.
+    expect((await get('/me/a-voir', cookie)).json().films[0]).toMatchObject({
+      tmdbId: 1,
+      runtime: 100,
+      voteAverage: expect.closeTo(7.9),
+      year: 2009,
+      addedAt: expect.stringMatching(/^\d{4}-/),
+    });
   });
 
   it('is private: someone else neither sees nor changes my list', async () => {

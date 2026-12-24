@@ -15,3 +15,8 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Heavy: 'heavy' },
   NotificationFeedbackType: { Success: 'success' },
 }));
+// Real screens read the phone's margins without a provider around them, here.
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);

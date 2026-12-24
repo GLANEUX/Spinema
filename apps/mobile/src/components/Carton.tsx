@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme } from '@spinema/shared';
-import { labelColor } from './Jaquette';
+import { labelColor } from './Poster';
 
 /**
  * A storage box (mockup « box »): a handwritten label, the tops of a few cassettes peeking out,

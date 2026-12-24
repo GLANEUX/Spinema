@@ -186,6 +186,15 @@ export const movie = pgTable('movie', {
   /** null = not rated: shown to adults only. */
   certification: certification('certification'),
   trailerYoutubeKey: text('trailer_youtube_key'),
+  /** Where to watch it in France (JustWatch, through TMDB); null = TMDB did not say. */
+  watchOffers: jsonb('watch_offers').$type<
+    {
+      id: number;
+      name: string;
+      logoPath: string | null;
+      kinds: ('abonnement' | 'gratuit' | 'pub' | 'location' | 'achat')[];
+    }[]
+  >(),
   refreshedAt: timestamp('refreshed_at').notNull(),
 });
 
