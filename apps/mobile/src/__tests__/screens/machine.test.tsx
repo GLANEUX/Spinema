@@ -181,7 +181,9 @@ describe('Machine', () => {
         film(4, { inMyList: false, collectionIds: ['c1'], seen: true }),
       ],
     });
-    api.getCollections.mockResolvedValue([{ id: 'c1', name: 'DVD', tmdbIds: [3, 4] }]);
+    api.getCollections.mockResolvedValue([
+      { id: 'c1', name: 'DVD', tmdbIds: [3, 4], previews: [] },
+    ]);
     await render(<Machine />);
     await screen.findByText('02 K7');
     await press('Télécommande : réglages de la machine');

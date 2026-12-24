@@ -1,16 +1,20 @@
 import { View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { Empty } from '../components/Empty';
+import { FilmShelf } from '../components/FilmShelf';
 import { Key } from '../components/Key';
 import { Note } from '../components/Memo';
-import { Planks } from '../components/Planks';
 import { TabScreen } from '../components/TabScreen';
 import { getSeen } from '../lib/films';
+import { filmCount } from '../lib/format';
 import { useFocusLoad } from '../lib/useFocusLoad';
+
+const openFilm = (tmdbId: number) => router.push(`/film/${tmdbId}`);
 
 /** « Mes films déjà vus », opened from « Moi »: out of the way of the films to see. */
 export default function Seen() {
   const { data, error, refreshing, refresh } = useFocusLoad(getSeen);
+  const focused = useIsFocused();
   const count = data?.length ?? 0;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/moi'));
 
@@ -19,16 +23,17 @@ export default function Seen() {
       title="Déjà vus"
       subtitle={
         count > 0
-          ? `${count} film${count > 1 ? 's' : ''}`
+          ? filmCount(count)
           : data === null && !error
             ? 'Je cherche tes films vus…'
             : undefined
       }
       back={{ label: 'Moi', onPress: back }}
     >
-      <Planks
+      <FilmShelf
         films={data ?? []}
-        onOpen={(tmdbId) => router.push(`/film/${tmdbId}`)}
+        moving={focused}
+        onOpen={openFilm}
         refreshing={refreshing}
         onRefresh={() => void refresh()}
         header={

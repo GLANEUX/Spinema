@@ -5,7 +5,7 @@
 Toutes les pages sont dessinées et choisies. Une PR par étape, l'app marche à chacune.
 
 - [x] Le socle : icônes, Bobine, cinq onglets, textes et touches plus lisibles, ouverture sans attendre le réseau
-- [ ] À voir et la fiche film : affiches ou tranches couchées, « Trier », ticket avec « Annuler », « Où le regarder »
+- [x] À voir et la fiche film : affiches ou tranches couchées, « Trier », ticket avec « Annuler », « Où le regarder »
 - [ ] Catégories : nouveaux cartons, rangements automatiques
 - [ ] Piocher : télé et magnéto, piocher dans la liste, un carton ou au hasard
 - [ ] Rechercher et « Pour toi » : vidéo-club, filtres, « J'ai aimé / Pas pour moi », recommandations

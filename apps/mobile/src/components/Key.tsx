@@ -21,6 +21,7 @@ export function Key({
   tone = 'big',
   disabled = false,
   busy = false,
+  compact = false,
   accessibilityHint,
 }: {
   label: string;
@@ -29,6 +30,8 @@ export function Key({
   tone?: Tone;
   disabled?: boolean;
   busy?: boolean;
+  /** In a narrow place, next to a picture. */
+  compact?: boolean;
   accessibilityHint?: string;
 }) {
   const [down, setDown] = useState(false);
@@ -47,6 +50,7 @@ export function Key({
       onPressOut={() => setDown(false)}
       style={[
         styles.key,
+        compact && styles.compact,
         {
           backgroundColor: t.face,
           borderBottomColor: t.edge,
@@ -57,7 +61,9 @@ export function Key({
       ]}
     >
       {icon && !busy ? <Icon name={icon} size={26} color={t.ink} /> : null}
-      <Text style={[styles.label, { color: t.ink }]}>{busy ? '…' : label}</Text>
+      <Text style={[styles.label, compact && styles.compactLabel, { color: t.ink }]}>
+        {busy ? '…' : label}
+      </Text>
     </Pressable>
   );
 }
@@ -74,5 +80,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignSelf: 'stretch',
   },
+  compact: { paddingHorizontal: 8, gap: 8 },
+  compactLabel: { fontFamily: theme.fonts.texteFort, fontSize: 16 },
   label: { fontFamily: theme.fonts.imprime, fontSize: 17, textAlign: 'center', flexShrink: 1 },
 });

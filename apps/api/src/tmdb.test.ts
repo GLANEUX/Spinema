@@ -31,10 +31,31 @@ describe('TMDB client', () => {
     const movie = await tmdb.movie(10);
     expect(movie).toMatchObject({ id: 10, genres: [], videos: { results: [] } });
     expect(String(fetch.mock.calls[0]![0])).toContain(
-      'append_to_response=release_dates%2Cvideos%2Ccredits',
+      'append_to_response=release_dates%2Cvideos%2Ccredits%2Cwatch%2Fproviders',
     );
+    expect(movie!['watch/providers']).toBeUndefined();
     expect(await tmdb.movie(99)).toBeNull();
     expect(await tmdb.search('rien', 1)).toEqual({ page: 1, totalPages: 0, ids: [] });
+  });
+
+  it('keeps the French platforms of a film, not the other countries', async () => {
+    const netflix = { provider_id: 8, provider_name: 'Netflix', logo_path: '/n.jpg' };
+    const fetch = vi.fn().mockResolvedValue(
+      json({
+        id: 10,
+        title: 'Coraline',
+        original_title: 'Coraline',
+        'watch/providers': {
+          results: { US: { flatrate: [netflix] }, FR: { link: 'https://x.test', rent: [netflix] } },
+        },
+      }),
+    );
+    const movie = await createTmdb({ token: 't', fetch }).movie(10);
+    expect(Object.keys(movie!['watch/providers']!.results)).toEqual(['FR']);
+    expect(movie!['watch/providers']!.results.FR).toMatchObject({
+      flatrate: [],
+      rent: [{ provider_id: 8, display_priority: 999 }],
+    });
   });
 
   it('lists trends and discovers by sort, genre, years and French certification', async () => {

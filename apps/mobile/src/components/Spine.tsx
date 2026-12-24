@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme, type FilmSummary } from '@spinema/shared';
 import { certificationLabel } from './CertBadge';
-import { labelColor } from './Jaquette';
+import { labelColor } from './Poster';
 
 export const SPINE_WIDTH = 34;
 const LABEL_WIDTH = 26;

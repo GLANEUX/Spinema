@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme, tmdbImage, type FilmSummary } from '@spinema/shared';
-import { labelColor } from './Jaquette';
+import { labelColor } from './Poster';
 
 /**
  * The old TV of the living room (mockup « tv »): a rounded screen showing a film's poster, or a

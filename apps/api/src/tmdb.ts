@@ -14,6 +14,23 @@ const searchSchema = z.object({
   results: z.array(z.object({ id: z.number().int().positive() })),
 });
 
+const provider = z.object({
+  provider_id: z.number(),
+  provider_name: z.string(),
+  logo_path: z.string().nullish(),
+  display_priority: z.number().default(999),
+});
+const providers = z.array(provider).default([]);
+/** Platforms of one country, as TMDB gets them from JustWatch. */
+const countryOffers = z.object({
+  flatrate: providers,
+  free: providers,
+  ads: providers,
+  rent: providers,
+  buy: providers,
+});
+export type TmdbCountryOffers = z.infer<typeof countryOffers>;
+
 const person = { id: z.number(), name: z.string() };
 export const movieSchema = z.object({
   id: z.number().int().positive(),
@@ -57,6 +74,10 @@ export const movieSchema = z.object({
       crew: z.array(z.object({ ...person, job: z.string() })).default([]),
     })
     .default({ cast: [], crew: [] }),
+  // Only France is kept: the app speaks to people there.
+  'watch/providers': z
+    .object({ results: z.object({ FR: countryOffers.optional() }).default({}) })
+    .optional(),
 });
 export type TmdbMovie = z.infer<typeof movieSchema>;
 
@@ -172,7 +193,7 @@ export function createTmdb({
     async movie(id) {
       const body = await get(`/movie/${id}`, {
         language: 'fr-FR',
-        append_to_response: 'release_dates,videos,credits',
+        append_to_response: 'release_dates,videos,credits,watch/providers',
         include_video_language: 'fr,en,null',
       });
       return body === null ? null : parse(movieSchema, body);
