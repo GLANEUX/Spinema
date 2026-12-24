@@ -133,22 +133,57 @@ export function createTemplates(publicUrl: string): MailTemplates {
       const text = [
         `Salut ${username},`,
         '',
-        'Il reste une étape pour ouvrir ta carte de membre Spinema : confirmer que cette adresse est bien la tienne.',
+        'Tu y es presque : confirme que cette adresse est bien la tienne pour ouvrir ton compte Spinema.',
         url,
         '',
         'Le lien marche pendant 24 heures.',
         "Si ce n'est pas toi, ignore ce message : aucun compte ne sera ouvert.",
       ].join('\n');
       const html = layout(subject, {
-        preview: 'Un clic pour ouvrir ta carte de membre.',
+        preview: 'Un clic pour ouvrir ton compte.',
         greeting: `Salut ${escapeHtml(username)} !`,
         paragraphs: [
-          'Il reste une étape pour ouvrir ta carte de membre : confirmer que cette adresse est bien la tienne.',
+          'Tu y es presque : confirme que cette adresse est bien la tienne pour ouvrir ton compte Spinema.',
         ],
         button: { label: 'Confirmer mon e-mail', url },
         note: 'Le lien marche pendant 24 heures. Ce n’est pas toi ? Ignore ce message, aucun compte ne sera ouvert.',
         reason:
-          'Tu reçois cet e-mail parce qu’un compte Spinema vient d’être créé avec cette adresse.',
+          'Tu reçois cet e-mail parce que tu viens de créer un compte Spinema avec cette adresse.',
+      });
+      return { subject, text, html };
+    },
+
+    existingAccountEmail({ username, confirmed }) {
+      const subject = 'Tu as déjà un compte Spinema';
+      const intro = 'Tu viens de t’inscrire avec cette adresse, mais tu as déjà un compte :';
+      const signIn = confirmed
+        ? 'Ouvre l’app et connecte-toi avec ton pseudo ou ton adresse e-mail.'
+        : 'Il te reste à confirmer ton adresse. Connecte-toi dans l’app avec ton pseudo : tu recevras un nouveau lien.';
+      const forgotten =
+        'Tu as oublié ton mot de passe ? Tu peux en choisir un nouveau depuis l’écran de connexion.';
+      const notYou = confirmed
+        ? 'Ce n’est pas toi ? Ignore ce message, rien ne change sur ton compte.'
+        : 'Ce n’est pas toi ? Ignore ce message : si tu ne confirmes pas ton adresse, ce compte sera effacé au bout d’une semaine.';
+      const text = [
+        `Salut ${username},`,
+        '',
+        `${intro} ton pseudo est ${username}.`,
+        signIn,
+        '',
+        forgotten,
+        notYou,
+      ].join('\n');
+      const html = layout(subject, {
+        preview: 'Pas besoin de t’inscrire à nouveau : connecte-toi dans l’app.',
+        greeting: `Salut ${escapeHtml(username)} !`,
+        paragraphs: [
+          `${intro} ton pseudo est <strong>${escapeHtml(username)}</strong>.`,
+          signIn,
+          forgotten,
+        ],
+        note: notYou,
+        reason:
+          'Tu reçois cet e-mail parce que tu viens de t’inscrire à Spinema avec cette adresse.',
       });
       return { subject, text, html };
     },
@@ -171,7 +206,7 @@ export function createTemplates(publicUrl: string): MailTemplates {
         button: { label: 'Nouveau mot de passe', url },
         note: 'Le lien marche pendant 1 heure, une seule fois. Ce n’est pas toi ? Ignore ce message, ton mot de passe ne change pas.',
         reason:
-          'Tu reçois cet e-mail parce qu’un nouveau mot de passe a été demandé pour ton compte Spinema.',
+          'Tu reçois cet e-mail parce que tu as demandé un nouveau mot de passe pour ton compte Spinema.',
       });
       return { subject, text, html };
     },
@@ -189,7 +224,7 @@ export function createTemplates(publicUrl: string): MailTemplates {
         greeting: `Au revoir ${escapeHtml(username)}`,
         paragraphs: lines,
         note: thanks,
-        reason: 'Tu reçois cet e-mail parce que ton compte Spinema vient d’être supprimé.',
+        reason: 'Tu reçois cet e-mail parce que tu viens de supprimer ton compte Spinema.',
       });
       return { subject, text, html };
     },

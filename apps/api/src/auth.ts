@@ -87,6 +87,18 @@ export function authOptions({ db, env, mailer, templates, rateLimit = true }: Au
       requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION,
       resetPasswordTokenExpiresIn: 60 * 60,
       revokeSessionsOnPasswordReset: true,
+      // Signing up with a known address gets the same answer as a new one, so that nobody learns who
+      // is registered. Only the owner of the mailbox is told. No link that confirms the address: the
+      // password of an unconfirmed account may be someone else's.
+      onExistingUserSignUp: async ({ user }) => {
+        await mailer.send({
+          to: user.email,
+          ...templates.existingAccountEmail({
+            username: nameOf(user),
+            confirmed: user.emailVerified,
+          }),
+        });
+      },
       sendResetPassword: async ({ user, url }) => {
         await mailer.send({
           to: user.email,

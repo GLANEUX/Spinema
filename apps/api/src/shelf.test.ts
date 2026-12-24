@@ -112,6 +112,7 @@ beforeAll(async () => {
     mailer: { send: async () => {} },
     templates: {
       verificationEmail: () => ({ subject: '', text: '', html: '' }),
+      existingAccountEmail: () => ({ subject: '', text: '', html: '' }),
       resetPasswordEmail: () => ({ subject: '', text: '', html: '' }),
       accountDeletedEmail: () => ({ subject: '', text: '', html: '' }),
     },

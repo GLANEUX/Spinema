@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { io as connect } from 'socket.io-client';
 import { createDb, eq, schema, type Database } from '@spinema/db';
 import { CLOSED_PATHS, createAuth } from './auth';
-import { purgeExpired } from './cleanup';
+import { purgeExpired, purgeUnconfirmed, schedulePurge, UNCONFIRMED_DAYS } from './cleanup';
 import type { Mailer, MailMessage, MailTemplates } from './mail-contract';
 import { buildServer, type ServerDeps } from './server';
 
@@ -17,6 +17,11 @@ const templates: MailTemplates = {
     subject: 'verify',
     text: `${username} ${url}`,
     html: url,
+  }),
+  existingAccountEmail: ({ username, confirmed }) => ({
+    subject: 'existing',
+    text: `${username} ${confirmed}`,
+    html: '',
   }),
   resetPasswordEmail: ({ username, url }) => ({
     subject: 'reset',
@@ -64,11 +69,18 @@ beforeAll(async () => {
   container = await new PostgreSqlContainer('postgres:17-alpine').start();
   database = createDb(container.getConnectionUri());
   await database.migrate();
-  app = await server();
 }, 120_000);
 
+// A server per test: each one starts with its own count of requests (120 a minute per address).
+beforeEach(async () => {
+  app = await server();
+});
+
+afterEach(async () => {
+  await app.close();
+});
+
 afterAll(async () => {
-  await app?.close();
   await database?.close();
   await container?.stop();
 });
@@ -179,6 +191,48 @@ describe('sign-up', () => {
     const res = await post(app, '/api/auth/sign-up/email', fresh({ password: 'court' }));
     expect(res.statusCode).toBe(400);
     expect(res.json()).toMatchObject({ code: 'PASSWORD_TOO_SHORT' });
+  });
+});
+
+describe('sign-up with an address that already has an account', () => {
+  const again = (email: string) => fresh({ email, password: 'un tout autre mot de passe' });
+
+  it('answers like a new sign-up, and tells only the owner of the mailbox', async () => {
+    const known = await signedUpUser();
+    const attempt = again(known.email.toUpperCase());
+    const res = await post(app, '/api/auth/sign-up/email', attempt);
+    const unknown = await post(app, '/api/auth/sign-up/email', fresh());
+    expect(res.statusCode).toBe(unknown.statusCode);
+    expect(Object.keys(res.json()).sort()).toEqual(Object.keys(unknown.json()).sort());
+    expect(Object.keys(res.json().user).sort()).toEqual(Object.keys(unknown.json().user).sort());
+    expect(res.body).not.toContain(known.username);
+    expect(lastMailTo(known.email)).toMatchObject({
+      subject: 'existing',
+      text: `${known.username} true`,
+    });
+  });
+
+  it('changes nothing on the account: the first password still works, not the new one', async () => {
+    const known = await signedUpUser();
+    const attempt = again(known.email);
+    await post(app, '/api/auth/sign-up/email', attempt);
+    const signIn = (password: string) =>
+      post(app, '/api/auth/sign-in/email', { email: known.email, password });
+    expect((await signIn(PASSWORD)).statusCode).toBe(200);
+    expect((await signIn(attempt.password)).statusCode).toBe(401);
+  });
+
+  it('sends no link that would confirm an account opened by someone else', async () => {
+    const first = fresh();
+    await post(app, '/api/auth/sign-up/email', first);
+    await post(app, '/api/auth/sign-up/email', again(first.email));
+    expect(lastMailTo(first.email)).toMatchObject({
+      subject: 'existing',
+      text: `${first.username} false`,
+    });
+    // The way out said in the e-mail: signing in sends a new link.
+    await post(app, '/api/auth/sign-in/email', { email: first.email, password: PASSWORD });
+    expect(lastMailTo(first.email).subject).toBe('verify');
   });
 });
 
@@ -534,5 +588,67 @@ describe('purge', () => {
     expect(counters).not.toContain('old');
     const me = await app.inject({ method: 'GET', url: '/me', headers: { cookie: user.cookie } });
     expect(me.statusCode).toBe(200);
+  });
+
+  const DAY = 24 * 60 * 60 * 1000;
+  const exists = async (email: string) =>
+    (await database.db.select().from(schema.user).where(eq(schema.user.email, email))).length > 0;
+  /** Makes an account look created `days` ago. */
+  const age = (email: string, days: number) =>
+    database.db
+      .update(schema.user)
+      .set({ createdAt: new Date(Date.now() - days * DAY) })
+      .where(eq(schema.user.email, email));
+
+  it('deletes the accounts not confirmed within a week, and frees their pseudo', async () => {
+    const confirmed = await signedUpUser();
+    const [late, recent] = [fresh(), fresh()];
+    for (const user of [late, recent]) await post(app, '/api/auth/sign-up/email', user);
+    await age(confirmed.email, 400);
+    await age(late.email, UNCONFIRMED_DAYS + 0.1);
+    await age(recent.email, UNCONFIRMED_DAYS - 0.1);
+    await purgeUnconfirmed(database.db);
+    expect(await exists(late.email)).toBe(false);
+    expect(await exists(recent.email)).toBe(true);
+    expect(await exists(confirmed.email)).toBe(true);
+    const owners = (await database.db.select().from(schema.space)).map((s) => s.ownerId);
+    const users = (await database.db.select().from(schema.user)).map((u) => u.id);
+    expect(owners.every((id) => users.includes(id))).toBe(true);
+    const retry = fresh({ email: late.email, username: late.username });
+    expect((await post(app, '/api/auth/sign-up/email', retry)).statusCode).toBe(200);
+    expect(lastMailTo(late.email).subject).toBe('verify');
+  });
+
+  it('keeps an unconfirmed account that is in use', async () => {
+    const open = await server({ requireVerification: false });
+    const user = fresh();
+    const res = await post(open, '/api/auth/sign-up/email', user);
+    expect(cookieOf(res)).not.toBe('');
+    await age(user.email, 30);
+    await purgeUnconfirmed(database.db);
+    expect(await exists(user.email)).toBe(true);
+    await open.close();
+  });
+
+  it('leaves unconfirmed accounts alone when confirming is not required', async () => {
+    const user = fresh();
+    await post(app, '/api/auth/sign-up/email', user);
+    await age(user.email, 30);
+    const errors: unknown[] = [];
+    const marker = async (id: string) => {
+      await database.db
+        .insert(schema.verification)
+        .values({ id, identifier: id, value: 'x', expiresAt: new Date(0) });
+      return async () =>
+        (await database.db.select().from(schema.verification)).every((row) => row.id !== id);
+    };
+    // The expired link is deleted first: once it is gone, the purge has run.
+    const ranOnce = await marker('not-required');
+    schedulePurge(database.db, { confirmationRequired: false }, (e) => errors.push(e))();
+    await expect.poll(ranOnce).toBe(true);
+    expect(await exists(user.email)).toBe(true);
+    schedulePurge(database.db, { confirmationRequired: true }, (e) => errors.push(e))();
+    await expect.poll(() => exists(user.email)).toBe(false);
+    expect(errors).toEqual([]);
   });
 });

@@ -17,6 +17,8 @@ export type MailContent = Omit<MailMessage, 'to'>;
 
 export interface MailTemplates {
   verificationEmail(params: { username: string; url: string }): MailContent;
+  /** Someone signs up with an address that already has an account, confirmed or not. */
+  existingAccountEmail(params: { username: string; confirmed: boolean }): MailContent;
   resetPasswordEmail(params: { username: string; url: string }): MailContent;
   accountDeletedEmail(params: { username: string }): MailContent;
 }

@@ -25,7 +25,7 @@
 - [x] Scripts de sauvegarde quotidienne et de test de restauration (`infra/backup/`)
 - [x] Cron de sauvegarde sur le serveur (posé par `setup-staging-server.sh`)
 - [x] Scripts de copie chiffrée hors du serveur, sur le PC (WSL) d'Océane, qui les récupère quand il est allumé (`setup-backup-pc.sh`)
-- [ ] Lancer `./scripts/setup-backup-pc.sh` une fois sur le PC (choix de la phrase secrète)
+- [x] `./scripts/setup-backup-pc.sh` lancé sur le PC le 23/12/2026, restauration vérifiée
 - [ ] À la mise en prod : copier aussi les sauvegardes de la prod (le script ne connaît que le staging)
 - [x] Dependabot (npm, GitHub Actions, Docker) ; secrets scannés par GitGuardian
 
@@ -80,5 +80,5 @@
 - [x] Relectures de sécurité du 21 et du 22/12/2026 : comptes, données, limites, porte du staging, CI, serveur (attaques rejouées sur une copie locale)
 - [ ] Avant la prod : liens des e-mails en `https://spinema.fr/…` vérifiés par Android (App Links) plutôt que `spinema://`, qu'une autre app peut réclamer ; n'accepter que le schéma de prod sur l'API de prod
 - [ ] Avec les salons : limiter les connexions temps réel par personne et les couper à la déconnexion (aujourd'hui sans effet : aucun événement n'est envoyé)
-- [ ] Second essai d'inscription avec une adresse déjà connue : envoyer un e-mail « tu as déjà un compte » (aujourd'hui rien ne part, l'app dit de regarder sa boîte)
-- [ ] Effacer les comptes jamais confirmés au bout d'un délai à choisir
+- [x] Second essai d'inscription avec une adresse déjà connue : e-mail « Tu as déjà un compte Spinema »
+- [x] Comptes jamais confirmés effacés au bout d'une semaine

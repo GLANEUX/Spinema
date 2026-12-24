@@ -26,7 +26,11 @@ const { app } = await buildServer({
   accounts: { auth, db: database.db },
   tmdb: createTmdb({ token: env.TMDB_TOKEN }),
 });
-const stopPurge = schedulePurge(database.db, (error) => app.log.error(error, 'purge impossible'));
+const stopPurge = schedulePurge(
+  database.db,
+  { confirmationRequired: env.REQUIRE_EMAIL_VERIFICATION },
+  (error) => app.log.error(error, 'purge impossible'),
+);
 app.addHook('onClose', () => {
   stopPurge();
   return database.close();

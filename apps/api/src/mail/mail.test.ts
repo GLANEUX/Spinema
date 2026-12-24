@@ -23,6 +23,7 @@ describe('templates', () => {
       templates.verificationEmail({ username: 'Lou', url }),
       templates.resetPasswordEmail({ username: 'Lou', url }),
       templates.accountDeletedEmail({ username: 'Lou' }),
+      templates.existingAccountEmail({ username: 'Lou', confirmed: true }),
     ]) {
       expect(mail.html).toContain(`background="${wall}"`);
       expect(mail.html).toContain(`url('${wall}')`);
@@ -49,6 +50,21 @@ describe('templates', () => {
     expect(mail.html).toContain('Nouveau mot de passe');
   });
 
+  it('existing account: the pseudo, how to sign in, and no link to click', () => {
+    const confirmed = templates.existingAccountEmail({ username: 'Lou', confirmed: true });
+    expect(confirmed.subject).toBe('Tu as déjà un compte Spinema');
+    const waiting = templates.existingAccountEmail({ username: 'Lou', confirmed: false });
+    for (const mail of [confirmed, waiting]) {
+      expect(mail.text).toContain('ton pseudo est Lou.');
+      expect(mail.text).toContain('Tu as oublié ton mot de passe ?');
+      expect(mail.html).toContain('<strong>Lou</strong>');
+      expect(mail.html).not.toContain('<a ');
+    }
+    expect(confirmed.text).toContain('rien ne change sur ton compte');
+    expect(waiting.text).toContain('tu recevras un nouveau lien');
+    expect(waiting.text).toContain('effacé au bout d’une semaine');
+  });
+
   it('deletion: no link, mentions the 14-day backups', () => {
     const mail = templates.accountDeletedEmail({ username: 'Lou' });
     expect(mail.subject).toBe('Ton compte Spinema est supprimé');
@@ -61,8 +77,9 @@ describe('templates', () => {
       templates.verificationEmail({ username: 'Lou', url }),
       templates.resetPasswordEmail({ username: 'Lou', url }),
       templates.accountDeletedEmail({ username: 'Lou' }),
+      templates.existingAccountEmail({ username: 'Lou', confirmed: true }),
     ]) {
-      expect(mail.html).toContain('Tu reçois cet e-mail parce qu');
+      expect(mail.html).toContain('Tu reçois cet e-mail parce que tu ');
       expect(mail.html).toContain('display:none');
       expect(mail.html).toContain(`<title>${mail.subject}</title>`);
     }
@@ -74,6 +91,7 @@ describe('templates', () => {
       templates.verificationEmail({ username: evil, url }),
       templates.resetPasswordEmail({ username: evil, url }),
       templates.accountDeletedEmail({ username: evil }),
+      templates.existingAccountEmail({ username: evil, confirmed: false }),
     ]) {
       expect(mail.html).not.toContain('<script>');
       expect(mail.html).toContain('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
