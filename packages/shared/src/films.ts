@@ -150,14 +150,21 @@ export interface ListedFilm extends ShelfFilm {
 
 /** Posters sticking out of a box, at most. */
 export const BOX_PREVIEWS = 4;
+export interface BoxPreview {
+  tmdbId: number;
+  posterPath: string | null;
+}
 
 /** A collection, with its films' ids (newest first) and the posters of the first ones. */
 export interface CollectionSummary {
   id: string;
   name: string;
   tmdbIds: number[];
-  previews: { tmdbId: number; posterPath: string | null }[];
+  previews: BoxPreview[];
 }
+
+/** Films filed in one request, at most. */
+export const MAX_FILED_AT_ONCE = 500;
 
 export interface FilmSearch {
   page: number;

@@ -4,8 +4,10 @@ import { and, desc, eq, inArray, schema, sql } from '@spinema/db';
 import {
   autoCategories,
   BOX_PREVIEWS,
-  type Category,
+  MAX_FILED_AT_ONCE,
+  type AutoBox,
   type CollectionSummary,
+  type ListedFilm,
   type ShelfFilm,
 } from '@spinema/shared';
 import { fail } from './accounts';
@@ -21,6 +23,8 @@ import {
 /** Collections one person may have in a space. */
 export const MAX_COLLECTIONS = 50;
 export const COLLECTION_NAME_MAX = 40;
+
+const TOO_MANY = `Choisis des films de ta liste, ${MAX_FILED_AT_ONCE} au plus à la fois.`;
 
 const collectionParams = z.object({ id: z.string().uuid() });
 const collectionFilmParams = collectionParams.extend(idParams.shape);
@@ -38,6 +42,10 @@ const collectionBody = z.object({
     .transform((s) => s.replace(/\s+/g, ' '))
     .refine((s) => READABLE.test(s)),
 });
+/** Films of my « À voir » to file, the first one on top. */
+const filmsBody = z.object({
+  tmdbIds: z.array(idParams.shape.tmdbId).max(MAX_FILED_AT_ONCE),
+});
 
 const categoryColumns = {
   tmdbId: schema.movie.tmdbId,
@@ -48,6 +56,7 @@ const categoryColumns = {
   directors: schema.movie.directors,
   voteAverage: schema.movie.voteAverage,
   certification: schema.movie.certification,
+  posterPath: schema.movie.posterPath,
 };
 
 const shelfFilm = (row: SummaryRow, seen: boolean): ShelfFilm => ({ ...summary(row), seen });
@@ -61,11 +70,11 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
   const { db, now, member, badRequest, notFound, visibleFilm } = context;
 
   const collectionNotFound = (reply: FastifyReply) =>
-    fail(reply, 404, 'COLLECTION_NOT_FOUND', 'Cette collection est introuvable.');
+    fail(reply, 404, 'COLLECTION_NOT_FOUND', 'Ce carton est introuvable.');
   const badName = (reply: FastifyReply) =>
-    badRequest(reply, `Donne un nom à la collection (${COLLECTION_NAME_MAX} caractères au plus).`);
+    badRequest(reply, `Donne un nom au carton (${COLLECTION_NAME_MAX} caractères au plus).`);
   const nameTaken = (reply: FastifyReply) =>
-    fail(reply, 409, 'COLLECTION_EXISTS', 'Tu as déjà une collection à ce nom.');
+    fail(reply, 409, 'COLLECTION_EXISTS', 'Tu as déjà un carton à ce nom.');
 
   /** The collection if it is in this space. */
   async function ownCollection(spaceId: string, id: string) {
@@ -85,6 +94,47 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
       .where(and(eq(schema.watched.userId, userId), inArray(schema.watched.tmdbId, ids)));
     return new Set(rows.map((r) => r.tmdbId));
   }
+
+  /** Films in all the collections of a space, each as many times as it is filed. */
+  async function boxedCount(spaceId: string) {
+    const [row] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.collectionItem)
+      .innerJoin(schema.collection, eq(schema.collection.id, schema.collectionItem.collectionId))
+      .where(eq(schema.collection.spaceId, spaceId));
+    return row?.n ?? 0;
+  }
+  const boxesFull = (reply: FastifyReply) =>
+    fail(
+      reply,
+      409,
+      'COLLECTIONS_FULL',
+      `Tes cartons sont pleins (${MAX_LISTED_FILMS} films en tout) : retires-en avant d’en ajouter.`,
+    );
+
+  /**
+   * Those of `ids` in the « À voir » of the space, in the order asked. Their age was checked when
+   * they joined it, and TMDB has nothing more to say: many can be filed at once.
+   */
+  async function listedAmong(spaceId: string, ids: number[]) {
+    if (ids.length === 0) return [];
+    const rows = await db
+      .select({ tmdbId: schema.movie.tmdbId, posterPath: schema.movie.posterPath })
+      .from(schema.libraryItem)
+      .innerJoin(schema.movie, eq(schema.movie.tmdbId, schema.libraryItem.tmdbId))
+      .where(and(eq(schema.libraryItem.spaceId, spaceId), inArray(schema.libraryItem.tmdbId, ids)));
+    const byId = new Map(rows.map((r) => [r.tmdbId, r]));
+    return [...new Set(ids)].flatMap((id) => byId.get(id) ?? []);
+  }
+  /** One millisecond apart, so they keep the order asked. */
+  const itemsOf = (collectionId: string, films: { tmdbId: number }[]) => {
+    const at = now().getTime();
+    return films.map(({ tmdbId }, i) => ({
+      collectionId,
+      tmdbId,
+      addedAt: new Date(at - i),
+    }));
+  };
 
   const isUniqueViolation = (error: unknown) =>
     typeof error === 'object' &&
@@ -189,6 +239,9 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
   app.post('/me/collections', async (request, reply) => {
     const body = collectionBody.safeParse(request.body);
     if (!body.success) return badName(reply);
+    // Films to start with, optional: the app before V0.2 only sends a name.
+    const start = filmsBody.partial().safeParse(request.body);
+    if (!start.success) return badRequest(reply, TOO_MANY);
     const user = await member(request, reply);
     if (!user) return reply;
     const [count] = await db
@@ -200,17 +253,25 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
         reply,
         409,
         'COLLECTION_LIMIT',
-        `Tu as déjà ${MAX_COLLECTIONS} collections : supprimes-en une avant d’en créer une autre.`,
+        `Tu as déjà ${MAX_COLLECTIONS} cartons : jettes-en un avant d’en créer un autre.`,
       );
+    const films = await listedAmong(user.spaceId, start.data.tmdbIds ?? []);
+    if (films.length > 0 && (await boxedCount(user.spaceId)) + films.length > MAX_LISTED_FILMS)
+      return boxesFull(reply);
     try {
-      const [created] = await db
-        .insert(schema.collection)
-        .values({ spaceId: user.spaceId, name: body.data.name, createdBy: user.id })
-        .returning({ id: schema.collection.id, name: schema.collection.name });
+      const created = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(schema.collection)
+          .values({ spaceId: user.spaceId, name: body.data.name, createdBy: user.id })
+          .returning({ id: schema.collection.id, name: schema.collection.name });
+        const box = row as { id: string; name: string };
+        if (films.length > 0) await tx.insert(schema.collectionItem).values(itemsOf(box.id, films));
+        return box;
+      });
       const collection: CollectionSummary = {
-        ...(created as { id: string; name: string }),
-        tmdbIds: [],
-        previews: [],
+        ...created,
+        tmdbIds: films.map((f) => f.tmdbId),
+        previews: films.slice(0, BOX_PREVIEWS),
       };
       return reply.status(201).send({ collection });
     } catch (error) {
@@ -268,7 +329,12 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
     const collection = await ownCollection(user.spaceId, params.data.id);
     if (!collection) return collectionNotFound(reply);
     const rows = await db
-      .select({ movie: summaryColumns })
+      .select({
+        movie: summaryColumns,
+        runtime: schema.movie.runtime,
+        voteAverage: schema.movie.voteAverage,
+        addedAt: schema.collectionItem.addedAt,
+      })
       .from(schema.collectionItem)
       .innerJoin(schema.movie, eq(schema.movie.tmdbId, schema.collectionItem.tmdbId))
       .where(eq(schema.collectionItem.collectionId, collection.id))
@@ -279,8 +345,40 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
     );
     return {
       collection: { id: collection.id, name: collection.name },
-      films: rows.map(({ movie }) => shelfFilm(movie, seen.has(movie.tmdbId))),
+      films: rows.map(({ movie, runtime, voteAverage, addedAt }): ListedFilm => ({
+        ...shelfFilm(movie, seen.has(movie.tmdbId)),
+        runtime,
+        voteAverage,
+        addedAt: addedAt.toISOString(),
+      })),
     };
+  });
+
+  /** Several films of my « À voir » at once; any other id is left out. */
+  app.post('/me/collections/:id/films', async (request, reply) => {
+    const params = collectionParams.safeParse(request.params);
+    if (!params.success) return collectionNotFound(reply);
+    const body = filmsBody.safeParse(request.body);
+    if (!body.success) return badRequest(reply, TOO_MANY);
+    const user = await member(request, reply);
+    if (!user) return reply;
+    const collection = await ownCollection(user.spaceId, params.data.id);
+    if (!collection) return collectionNotFound(reply);
+    const films = await listedAmong(user.spaceId, body.data.tmdbIds);
+    if (films.length === 0) return { tmdbIds: [] };
+    const inside = await db
+      .select({ tmdbId: schema.collectionItem.tmdbId })
+      .from(schema.collectionItem)
+      .where(eq(schema.collectionItem.collectionId, collection.id));
+    const already = new Set(inside.map((i) => i.tmdbId));
+    const fresh = films.filter((f) => !already.has(f.tmdbId));
+    if (fresh.length === 0) return { tmdbIds: [] };
+    if ((await boxedCount(user.spaceId)) + fresh.length > MAX_LISTED_FILMS) return boxesFull(reply);
+    await db
+      .insert(schema.collectionItem)
+      .values(itemsOf(collection.id, fresh))
+      .onConflictDoNothing();
+    return { tmdbIds: fresh.map((f) => f.tmdbId) };
   });
 
   app.put('/me/collections/:id/films/:tmdbId', async (request, reply) => {
@@ -300,13 +398,7 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
       .from(schema.collectionItem)
       .innerJoin(schema.collection, eq(schema.collection.id, schema.collectionItem.collectionId))
       .where(eq(schema.collection.spaceId, user.spaceId));
-    if (boxed && boxed.count >= MAX_LISTED_FILMS && !boxed.already)
-      return fail(
-        reply,
-        409,
-        'COLLECTIONS_FULL',
-        `Tes collections sont pleines (${MAX_LISTED_FILMS} films en tout) : retires-en avant d’en ajouter.`,
-      );
+    if (boxed && boxed.count >= MAX_LISTED_FILMS && !boxed.already) return boxesFull(reply);
     await db
       .insert(schema.collectionItem)
       .values({ collectionId: collection.id, tmdbId: row.tmdbId })
@@ -351,7 +443,15 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
       .where(eq(schema.libraryItem.spaceId, user.spaceId))
       .orderBy(desc(schema.libraryItem.createdAt));
     const toSee = rows.filter((r) => r.seenAt === null).map((r) => r.movie);
-    const body: { categories: Category[] } = { categories: autoCategories(toSee, now()) };
+    const posters = new Map(toSee.map((f) => [f.tmdbId, f.posterPath]));
+    const body: { categories: AutoBox[] } = {
+      categories: autoCategories(toSee, now()).map((category) => ({
+        ...category,
+        previews: category.tmdbIds
+          .slice(0, BOX_PREVIEWS)
+          .map((tmdbId) => ({ tmdbId, posterPath: posters.get(tmdbId) ?? null })),
+      })),
+    };
     return body;
   });
 }

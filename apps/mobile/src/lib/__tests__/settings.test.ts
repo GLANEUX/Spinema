@@ -1,6 +1,9 @@
 import * as SecureStore from 'expo-secure-store';
 import {
+  DEFAULT_CATEGORIES,
   DEFAULT_LIST,
+  loadCategoriesSettings,
+  saveCategoriesSettings,
   loadListSettings,
   loadSound,
   saveListSettings,
@@ -32,24 +35,40 @@ describe('sound setting', () => {
   });
 });
 
-describe('how « À voir » is shown', () => {
+describe('how a list is shown', () => {
   it('is remembered, and forgiven when unreadable', async () => {
     const get = SecureStore.getItemAsync as jest.Mock;
     get.mockResolvedValueOnce(null);
-    expect(await loadListSettings()).toEqual(DEFAULT_LIST);
+    expect(await loadListSettings('a-voir')).toEqual(DEFAULT_LIST);
     get.mockResolvedValueOnce('{"view":"tranches","sort":{"key":"note","reversed":true}}');
-    expect(await loadListSettings()).toEqual({
+    expect(await loadListSettings('a-voir')).toEqual({
       view: 'tranches',
       sort: { key: 'note', reversed: true },
     });
     get.mockResolvedValueOnce('{"view":"mur","sort":{"key":"couleur"}}');
-    expect(await loadListSettings()).toEqual(DEFAULT_LIST);
+    expect(await loadListSettings('a-voir')).toEqual(DEFAULT_LIST);
     get.mockResolvedValueOnce('pas du JSON');
-    expect(await loadListSettings()).toEqual(DEFAULT_LIST);
+    expect(await loadListSettings('a-voir')).toEqual(DEFAULT_LIST);
     const set = SecureStore.setItemAsync as jest.Mock;
-    await saveListSettings(DEFAULT_LIST);
+    await saveListSettings('a-voir', DEFAULT_LIST);
     expect(set).toHaveBeenLastCalledWith('spinema_a_voir', JSON.stringify(DEFAULT_LIST));
+    await saveListSettings('cartons', DEFAULT_LIST);
+    expect(set).toHaveBeenLastCalledWith('spinema_cartons', JSON.stringify(DEFAULT_LIST));
     set.mockRejectedValueOnce(new Error('keystore'));
-    await expect(saveListSettings(DEFAULT_LIST)).resolves.toBeUndefined();
+    await expect(saveListSettings('a-voir', DEFAULT_LIST)).resolves.toBeUndefined();
+  });
+});
+
+describe('what « Catégories » shows', () => {
+  it('is remembered, and forgiven when unreadable', async () => {
+    const get = SecureStore.getItemAsync as jest.Mock;
+    get.mockResolvedValueOnce('{"side":"automatiques","criterion":"note"}');
+    expect(await loadCategoriesSettings()).toEqual({ side: 'automatiques', criterion: 'note' });
+    for (const odd of [null, '{"side":"mur","criterion":"couleur"}', 'pas du JSON']) {
+      get.mockResolvedValueOnce(odd);
+      expect(await loadCategoriesSettings()).toEqual(DEFAULT_CATEGORIES);
+    }
+    (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error('keystore'));
+    await expect(saveCategoriesSettings(DEFAULT_CATEGORIES)).resolves.toBeUndefined();
   });
 });

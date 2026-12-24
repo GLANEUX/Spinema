@@ -5,6 +5,7 @@ import {
   addToCollection,
   addToMyList,
   createCollection,
+  fillCollection,
   deleteCollection,
   getCategories,
   getCollection,
@@ -102,7 +103,7 @@ describe('films client', () => {
     expect(await createCollection('DVD')).toEqual({ id: 'c', name: 'DVD' });
     expect(init(3)).toMatchObject({
       method: 'POST',
-      body: JSON.stringify({ name: 'DVD' }),
+      body: JSON.stringify({ name: 'DVD', tmdbIds: [] }),
       headers: expect.objectContaining({ 'content-type': 'application/json' }),
     });
     fetchMock.mockResolvedValueOnce(answer(200, { collection: { id: 'c', name: 'Blu-ray' } }));
@@ -122,6 +123,13 @@ describe('films client', () => {
     fetchMock.mockResolvedValueOnce(answer(200, { categories: [{ key: 'genre:27' }] }));
     expect(await getCategories()).toEqual([{ key: 'genre:27' }]);
     expect(init(9).body).toBeUndefined();
+    fetchMock.mockResolvedValueOnce(answer(200, { tmdbIds: [2] }));
+    expect(await fillCollection('c', [2, 5])).toEqual({ tmdbIds: [2] });
+    expect([url(10), init(10).method, init(10).body]).toEqual([
+      'https://api.test/me/collections/c/films',
+      'POST',
+      JSON.stringify({ tmdbIds: [2, 5] }),
+    ]);
   });
 
   it('turns failures into French messages', async () => {

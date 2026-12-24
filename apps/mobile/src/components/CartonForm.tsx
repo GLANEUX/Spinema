@@ -5,22 +5,20 @@ import { Key } from './Key';
 import { Memo, Note } from './Memo';
 import { TextLink } from './TextLink';
 
-/** The memo that names a box: to create one, or rename it. */
+/** The memo that names a new box, over the page of a film. */
 export function CartonForm({
   title,
   submitLabel,
-  initial = '',
   onSubmit,
   onCancel,
 }: {
   title: string;
   submitLabel: string;
-  initial?: string;
   /** Saves the name; a rejection shows its message on the memo. */
   onSubmit: (name: string) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(initial);
+  const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const trimmed = name.trim();

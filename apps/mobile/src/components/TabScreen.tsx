@@ -15,25 +15,13 @@ export function TabScreen({
   title: string;
   subtitle?: string;
   /** A page opened from a tab: the way back replaces the logo. */
-  back?: { label: string; onPress: () => void };
+  back?: { label: string; spoken?: string; onPress: () => void };
   children: ReactNode;
 }) {
   return (
     <SafeAreaView style={styles.wall} edges={['top', 'left', 'right']}>
       <View style={styles.head}>
-        {back ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Retour à ${back.label}`}
-            onPress={back.onPress}
-            style={styles.back}
-          >
-            <Icon name="retour" size={20} />
-            <Text style={styles.backText}>{back.label}</Text>
-          </Pressable>
-        ) : (
-          <Logo size={18} />
-        )}
+        {back ? <BackKey {...back} /> : <Logo size={18} />}
         <Text style={styles.title} accessibilityRole="header">
           {title}
         </Text>
@@ -41,6 +29,30 @@ export function TabScreen({
       </View>
       {children}
     </SafeAreaView>
+  );
+}
+
+/** The way back of a page opened from another. */
+export function BackKey({
+  label,
+  spoken = `Retour à ${label}`,
+  onPress,
+}: {
+  label: string;
+  /** For TalkBack, when the label is not the page one goes back to. */
+  spoken?: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={spoken}
+      onPress={onPress}
+      style={styles.back}
+    >
+      <Icon name="retour" size={20} />
+      <Text style={styles.backText}>{label}</Text>
+    </Pressable>
   );
 }
 
