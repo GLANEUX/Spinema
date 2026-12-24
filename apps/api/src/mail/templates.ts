@@ -133,17 +133,17 @@ export function createTemplates(publicUrl: string): MailTemplates {
       const text = [
         `Salut ${username},`,
         '',
-        'Il reste une étape pour ouvrir ta carte de membre Spinema : confirmer que cette adresse est bien la tienne.',
+        'Tu y es presque : confirme que cette adresse est bien la tienne pour ouvrir ton compte Spinema.',
         url,
         '',
         'Le lien marche pendant 24 heures.',
         "Si ce n'est pas toi, ignore ce message : aucun compte ne sera ouvert.",
       ].join('\n');
       const html = layout(subject, {
-        preview: 'Un clic pour ouvrir ta carte de membre.',
+        preview: 'Un clic pour ouvrir ton compte.',
         greeting: `Salut ${escapeHtml(username)} !`,
         paragraphs: [
-          'Il reste une étape pour ouvrir ta carte de membre : confirmer que cette adresse est bien la tienne.',
+          'Tu y es presque : confirme que cette adresse est bien la tienne pour ouvrir ton compte Spinema.',
         ],
         button: { label: 'Confirmer mon e-mail', url },
         note: 'Le lien marche pendant 24 heures. Ce n’est pas toi ? Ignore ce message, aucun compte ne sera ouvert.',

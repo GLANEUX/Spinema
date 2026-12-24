@@ -52,9 +52,7 @@ export default function Me() {
         style={styles.card}
         accessible
         accessibilityLabel={
-          user
-            ? `Carte de membre de ${user.displayUsername ?? user.username}, ${user.email}`
-            : 'Carte de membre'
+          user ? `Compte de ${user.displayUsername ?? user.username}, ${user.email}` : 'Mon compte'
         }
       >
         <Text style={styles.name}>{user?.displayUsername ?? user?.username ?? '…'}</Text>

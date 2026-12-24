@@ -112,7 +112,7 @@ export default function SignUp() {
         light
         onPress={() => router.replace('/connexion')}
       />
-      <Memo title="Carte de membre">
+      <Memo title="Bienvenue">
         <Field
           label="E-mail"
           value={email}
