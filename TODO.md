@@ -10,7 +10,7 @@ Toutes les pages sont dessinées et choisies. Une PR par étape, l'app marche à
 - [x] Piocher : télé et magnéto, piocher dans la liste, un carton (les automatiques aussi) ou au hasard (« Surprise »)
 - [x] Rechercher et « Pour toi » : vidéo-club et ses quatre rayons, filtres sur la télécommande, « J'ai aimé / Pas pour moi », recommandations (premier rayon, bas de la fiche film, « Surprise »)
 - [x] Moi : la cassette à ton nom, déjà vus (tous ou aimés, triés), réglages (sons, vibrations, écriture simple, moins d'animations), compte et changement de mot de passe
-- [ ] Accueil, visite guidée, aide de Bobine (et sa ligne « Demander à Bobine » dans « Moi »), connexion
+- [x] Accueil, visite guidée, aide de Bobine (et sa ligne « Demander à Bobine » dans « Moi »), connexion
 - [ ] Vérification finale : lecteur d'écran, grands textes, vitesse, sur un vrai téléphone
 - [ ] La refonte reprend la variante préprod et remplace la V0.1
 

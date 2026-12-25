@@ -24,21 +24,26 @@ export const ShopPoster = memo(function ShopPoster({
   place: Place;
   moving?: boolean;
   still?: boolean;
-  onOpen: (tmdbId: number) => void;
+  /** Without it, the whole poster does what its « + » does. */
+  onOpen?: (tmdbId: number) => void;
   /** Stable, or every film is drawn again. */
   onToggle: (film: FilmSummary) => void;
 }) {
   const on = place === 'a-voir';
+  const poster = (
+    <Poster
+      film={film}
+      width={width}
+      tag={place === 'vu' ? SEEN_TAG : null}
+      moving={moving}
+      still={still}
+      onOpen={onOpen ?? (() => onToggle(film))}
+    />
+  );
   return (
     <View style={{ width }}>
-      <Poster
-        film={film}
-        width={width}
-        tag={place === 'vu' ? SEEN_TAG : null}
-        moving={moving}
-        still={still}
-        onOpen={onOpen}
-      />
+      {/* The same thing twice would only slow TalkBack down: it reads the « + ». */}
+      {onOpen ? poster : <View importantForAccessibility="no-hide-descendants">{poster}</View>}
       {place === 'vu' ? null : (
         <Pressable
           accessibilityRole="togglebutton"

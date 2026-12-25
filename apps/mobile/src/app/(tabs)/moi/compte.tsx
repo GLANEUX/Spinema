@@ -26,7 +26,11 @@ export default function Account() {
   }
 
   return (
-    <TabScreen title="Mon compte" back={{ label: 'Moi', onPress: () => router.dismissTo('/moi') }}>
+    <TabScreen
+      help="moi"
+      title="Mon compte"
+      back={{ label: 'Moi', onPress: () => router.dismissTo('/moi') }}
+    >
       <Page>
         <Paper>
           <PaperFact label="Ton pseudo" value={name} />

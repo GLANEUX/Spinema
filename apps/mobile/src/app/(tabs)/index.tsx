@@ -1,5 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type ScrollViewInstance,
+} from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MIN_POOL_SIZE } from '@spinema/shared';
@@ -14,8 +20,10 @@ import { Ticket } from '../../components/Ticket';
 import { TvReel, WaitingFilms } from '../../components/TvReel';
 import { TV_REST, TvBobine, TvPicture, TvSet, screenWidth } from '../../components/TvSet';
 import { filmCount } from '../../lib/format';
+import { spotRef } from '../../lib/guide';
 import { filterCount } from '../../lib/machine';
 import { SHELF_NAMES } from '../../lib/shelves';
+import { useGuidedDraw } from '../../lib/useGuidedDraw';
 import { useLargeText } from '../../lib/useLargeText';
 import { useMachine, type Stage } from '../../lib/useMachine';
 
@@ -34,6 +42,8 @@ const ELSEWHERE = {
 
 const openFilm = (tmdbId: number) => router.push(`/film/${tmdbId}`);
 const findFilms = () => router.navigate('/rechercher');
+/** The golden key, for Bobine to point at. */
+const goldSpot = spotRef('draw');
 
 /** « Piocher »: the machine draws a film from my list, one of my boxes, or elsewhere. */
 export default function Machine() {
@@ -45,6 +55,15 @@ export default function Machine() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const large = useLargeText();
+  const page = useRef<ScrollViewInstance>(null);
+  // Bobine points at the golden key: on a small phone, it may be further down. Then back up, for
+  // the film that comes out.
+  const guided = useGuidedDraw(m);
+  useEffect(() => {
+    if (!guided) return;
+    page.current?.scrollToEnd({ animated: false });
+    return () => page.current?.scrollTo({ y: 0, animated: false });
+  }, [guided]);
 
   const { stage, settings, pool, winner, nowShowing } = m;
   const { source } = settings;
@@ -55,7 +74,7 @@ export default function Machine() {
   const machine = Math.min(width - 20, MAX_WIDTH);
   // The whole machine shows without scrolling, on all but the smallest phones.
   const room = height - insets.top - insets.bottom - AROUND - KEYS - TV_REST;
-  const tv = Math.round(Math.max(190, Math.min(room, 292))) - (stage === 'result' ? 14 : 0);
+  const tv = Math.round(Math.max(172, Math.min(room, 292))) - (stage === 'result' ? 14 : 0);
 
   /** What keeps the machine from drawing, and the golden key that helps. */
   function hurdle(): { mood: 'tourne' | 'dort' | 'cherche'; text: string; key: ReactNode } | null {
@@ -273,7 +292,7 @@ export default function Machine() {
               onPress={() => setRemote(true)}
             />
           </View>
-          <View style={large ? null : styles.fill}>
+          <View ref={goldSpot} collapsable={false} style={large ? null : styles.fill}>
             {stage === 'spinning' ? (
               <GoldKey label="Patiente…" disabled onPress={m.pull} />
             ) : (
@@ -286,6 +305,7 @@ export default function Machine() {
 
   return (
     <TabScreen
+      help="piocher"
       title={TITLES[stage]}
       subtitle={
         m.back
@@ -313,7 +333,7 @@ export default function Machine() {
       }
     >
       <View style={styles.fill}>
-        <ScrollView contentContainerStyle={styles.page} alwaysBounceVertical={false}>
+        <ScrollView ref={page} contentContainerStyle={styles.page} alwaysBounceVertical={false}>
           <TvSet
             width={machine}
             height={tv}
@@ -379,7 +399,7 @@ const MAX_WIDTH = 460;
 /** Two rows of keys and the space above them. */
 const KEYS = 74 * 2 + 16 * 2;
 /** The page's title, the tab bar and some air. */
-const AROUND = 108 + 82 + 14;
+const AROUND = 126 + 82 + 14;
 const styles = StyleSheet.create({
   page: { paddingTop: 2, paddingBottom: 26 },
   last: { flexDirection: 'row', gap: 14 },

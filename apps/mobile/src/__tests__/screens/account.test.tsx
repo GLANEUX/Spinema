@@ -14,9 +14,7 @@ jest.mock('../../lib/auth', () => ({
     changePassword: jest.fn(),
     signOut: jest.fn(),
     deleteUser: jest.fn(),
-    useSession: jest.fn(() => ({
-      data: { user: { email: 'lou@example.fr', username: 'lou_42', displayUsername: 'Lou_42' } },
-    })),
+    useSession: jest.fn(),
   },
 }));
 jest.mock('expo-router', () => ({
@@ -30,8 +28,10 @@ const auth = authClient as unknown as {
   changePassword: jest.Mock;
   signOut: jest.Mock;
   deleteUser: jest.Mock;
+  useSession: jest.Mock;
 };
 const params = useLocalSearchParams as jest.Mock;
+const phrase = 'une phrase assez longue';
 const type = (label: string, text: string) =>
   fireEvent.changeText(screen.getByLabelText(label), text);
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
@@ -39,44 +39,69 @@ const press = (name: string) => fireEvent.press(screen.getByRole('button', { nam
 beforeEach(() => {
   jest.clearAllMocks();
   params.mockReturnValue({});
+  auth.useSession.mockReturnValue({
+    data: { user: { email: 'lou@example.fr', username: 'lou_42', displayUsername: 'Lou_42' } },
+  });
 });
 
 describe('Nouveau mot de passe', () => {
-  it('needs a token from the e-mail', async () => {
+  const refetch = jest.fn(async () => {});
+  const signedOut = { data: null, refetch };
+  const save = async (next: string, again = next) => {
+    await type('Nouveau mot de passe', next);
+    await type('Encore une fois', again);
+    await press('Enregistrer');
+  };
+
+  it('needs a token from the e-mail, and offers another link', async () => {
+    auth.useSession.mockReturnValue(signedOut);
     await render(<ResetPassword />);
-    expect(screen.getByText('Ce lien a expiré ou a déjà servi. Redemande un e-mail.')).toBeTruthy();
-    await press('Aller à la connexion');
-    expect(router.replace).toHaveBeenCalledWith('/connexion');
+    expect(screen.getByRole('header', { name: 'Ce lien ne marche plus' })).toBeTruthy();
+    await press('Recevoir un autre lien');
+    expect(router.replace).toHaveBeenLastCalledWith('/mot-de-passe-oublie');
+    await press('Me connecter');
+    expect(router.replace).toHaveBeenLastCalledWith('/connexion');
   });
 
   it('checks both passwords, then saves the new one', async () => {
+    auth.useSession.mockReturnValue(signedOut);
     params.mockReturnValue({ token: 'tok' });
     auth.resetPassword.mockResolvedValue({ data: { status: true }, error: null });
     await render(<ResetPassword />);
-    await type('Nouveau mot de passe', 'court');
-    await press('Enregistrer');
-    expect(screen.getByText('Au moins 12 caractères.')).toBeTruthy();
-    await type('Nouveau mot de passe', 'une phrase assez longue');
-    await type('Encore une fois', 'une autre phrase longue');
-    await press('Enregistrer');
-    expect(screen.getByText('Les deux mots de passe ne sont pas identiques.')).toBeTruthy();
-    await type('Encore une fois', 'une phrase assez longue');
-    await press('Enregistrer');
+    await save('court');
+    expect(screen.getByText('Ton nouveau mot de passe : au moins 12 caractères.')).toBeTruthy();
+    await save(phrase, 'une autre phrase longue');
+    expect(screen.getByText('Les deux mots de passe ne sont pas pareils.')).toBeTruthy();
+    await save(phrase);
     expect(auth.resetPassword).toHaveBeenCalledWith({
-      newPassword: 'une phrase assez longue',
+      newPassword: phrase,
       token: 'tok',
     });
     expect(await screen.findByText(/tes autres appareils ont été déconnectés/)).toBeTruthy();
+    expect(refetch).not.toHaveBeenCalled();
+    await press('Me connecter');
+    expect(router.replace).toHaveBeenLastCalledWith('/connexion');
   });
 
   it('explains an expired link', async () => {
+    auth.useSession.mockReturnValue(signedOut);
     params.mockReturnValue({ token: 'tok' });
     auth.resetPassword.mockResolvedValue({ error: { code: 'INVALID_TOKEN', status: 400 } });
     await render(<ResetPassword />);
-    await type('Nouveau mot de passe', 'une phrase assez longue');
-    await type('Encore une fois', 'une phrase assez longue');
-    await press('Enregistrer');
-    expect(await screen.findByText(/Ce lien a expiré/)).toBeTruthy();
+    await save(phrase);
+    expect(await screen.findByRole('header', { name: 'Ce lien ne marche plus' })).toBeTruthy();
+  });
+
+  it('leads back to the app when still signed in, the sign-in pages being out of reach', async () => {
+    auth.useSession.mockReturnValue({ data: { user: {} }, refetch });
+    params.mockReturnValue({ token: 'tok' });
+    auth.resetPassword.mockResolvedValue({ data: { status: true }, error: null });
+    await render(<ResetPassword />);
+    await save(phrase);
+    // Every session was closed: this phone asks whether its own still stands.
+    expect(refetch).toHaveBeenCalled();
+    await press('Revenir à l’app');
+    expect(router.replace).toHaveBeenLastCalledWith('/');
   });
 });
 

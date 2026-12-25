@@ -36,7 +36,17 @@ const MOUTH: Partial<Record<Mood, string>> = {
  * Bobine, the mascot: the cassette of the app icon, with arms and legs. A drawing beside words,
  * so TalkBack skips it.
  */
-export function Bobine({ mood = 'salut', size = 160 }: { mood?: Mood; size?: number }) {
+export function Bobine({
+  mood = 'salut',
+  size = 160,
+  ink = false,
+}: {
+  mood?: Mood;
+  size?: number;
+  /** On something light, where cream arms would not show. */
+  ink?: boolean;
+}) {
+  const line = ink ? INK : CREAM;
   return (
     <Svg
       width={size}
@@ -45,7 +55,7 @@ export function Bobine({ mood = 'salut', size = 160 }: { mood?: Mood; size?: num
       importantForAccessibility="no-hide-descendants"
       testID={`bobine-${mood}`}
     >
-      <G stroke={CREAM} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" fill="none">
+      <G stroke={line} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" fill="none">
         <Path d="M78 158V180H68M122 158V180H132" />
         <Path d={ARMS[mood]} />
       </G>
@@ -60,7 +70,7 @@ export function Bobine({ mood = 'salut', size = 160 }: { mood?: Mood; size?: num
         height={62}
         rx={5}
         fill="none"
-        stroke={CREAM}
+        stroke={line}
         strokeWidth={3}
       />
       <Rect
@@ -70,7 +80,7 @@ export function Bobine({ mood = 'salut', size = 160 }: { mood?: Mood; size?: num
         height={62}
         rx={8}
         fill="#0D0B0A"
-        stroke={CREAM}
+        stroke={line}
         strokeWidth={3}
       />
       {EYES.map((x) => (
@@ -112,6 +122,31 @@ export function Bobine({ mood = 'salut', size = 160 }: { mood?: Mood; size?: num
     </Svg>
   );
 }
+
+/** Its face alone, where there is no room for the rest. */
+export const BobineFace = ({ size = 30 }: { size?: number }) => (
+  <Svg
+    width={size}
+    height={size}
+    viewBox="0 0 100 100"
+    importantForAccessibility="no-hide-descendants"
+    testID="bobine-face"
+  >
+    <Rect x={6} y={10} width={88} height={43} rx={4} fill={CREAM} />
+    {STRIPES.map((stripe, i) => (
+      <Rect key={stripe} x={6} y={34 + i * 4.6} width={88} height={4.7} fill={stripe} />
+    ))}
+    <Rect x={6} y={56} width={88} height={40} rx={6} fill="#0D0B0A" />
+    {[28, 72].map((x) => (
+      <G key={x}>
+        <Circle cx={x} cy={76} r={13} fill="#6B625B" />
+        <Circle cx={x} cy={76} r={9.6} fill={CREAM} />
+        <Circle cx={x + 1} cy={75} r={4.6} fill={INK} />
+      </G>
+    ))}
+    <Path d="M44 85q6 7 12 0" stroke={CREAM} strokeWidth={3} strokeLinecap="round" fill="none" />
+  </Svg>
+);
 
 /** One reel of the cassette, drawn as an eye. */
 function Eye({ mood, x }: { mood: Mood; x: number }) {

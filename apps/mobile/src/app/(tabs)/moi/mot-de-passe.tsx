@@ -60,7 +60,11 @@ export default function ChangePassword() {
     );
 
   return (
-    <TabScreen title="Mon mot de passe" back={{ label: 'Mon compte', onPress: toAccount }}>
+    <TabScreen
+      help="moi"
+      title="Mon mot de passe"
+      back={{ label: 'Mon compte', onPress: toAccount }}
+    >
       <Page>
         {done ? (
           <Empty

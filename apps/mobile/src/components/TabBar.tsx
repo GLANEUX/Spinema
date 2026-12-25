@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Tabs } from 'expo-router';
 import { theme } from '@spinema/shared';
+import { spotRef } from '../lib/guide';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
 import { Text } from './Text';
@@ -38,6 +39,7 @@ export function TabBar({ state, descriptors, navigateToTab, insets }: TabBarProp
           return (
             <Pressable
               key={route.key}
+              ref={spotRef(`tab-${route.name}`)}
               accessibilityRole="tab"
               accessibilityLabel={label}
               accessibilityState={{ selected }}

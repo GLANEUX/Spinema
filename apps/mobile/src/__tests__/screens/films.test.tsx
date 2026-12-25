@@ -515,6 +515,13 @@ describe('À voir', () => {
     expect(screen.queryByRole('button', { name: 'Trier' })).toBeNull();
     await press('Rechercher des films');
     expect(router.navigate).toHaveBeenCalledWith('/rechercher');
+    // Nothing of one's own is needed for a surprise.
+    await press('Piocher une surprise');
+    expect(router.navigate).toHaveBeenLastCalledWith('/');
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+      'spinema_machine',
+      expect.stringContaining('"kind":"surprise"'),
+    );
   });
 
   it('says it is loading', async () => {

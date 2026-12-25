@@ -25,7 +25,11 @@ export default function DeleteAccount() {
   }
 
   return (
-    <TabScreen title="Supprimer mon compte" back={{ label: 'Mon compte', onPress: toAccount }}>
+    <TabScreen
+      help="moi"
+      title="Supprimer mon compte"
+      back={{ label: 'Mon compte', onPress: toAccount }}
+    >
       <Page>
         <Paper>
           <>

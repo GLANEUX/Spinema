@@ -1,41 +1,83 @@
 import type { ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '@spinema/shared';
-import { Logo } from './Logo';
+import { BackKey } from './TabScreen';
+import { Text } from './Text';
 
 /**
- * The video club wall behind the forms: logo and scrollable content. The field being filled
- * always scrolls above the keyboard.
+ * A page of its own on the video club wall, without the tabs. The field being filled always
+ * scrolls above the keyboard; `foot` stays at the bottom when there is room.
  */
-export function Wall({ children }: { children: ReactNode }) {
+export function Wall({
+  head,
+  back,
+  aside,
+  title,
+  children,
+  foot,
+}: {
+  /** At the top left, when there is no way back. */
+  head?: ReactNode;
+  back?: { label?: string; spoken?: string; onPress: () => void };
+  /** At the top right. */
+  aside?: ReactNode;
+  title?: string;
+  children: ReactNode;
+  foot?: ReactNode;
+}) {
   return (
     <SafeAreaView style={styles.wall}>
       <KeyboardAwareScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={styles.page}
         keyboardShouldPersistTaps="handled"
         bottomOffset={24}
       >
-        <Logo />
+        {head || back || aside ? (
+          <View style={styles.head}>
+            {back ? <BackKey label="Retour" spoken="Retour" {...back} /> : (head ?? <View />)}
+            {aside}
+          </View>
+        ) : null}
+        {title ? (
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
+        ) : null}
         {children}
+        {foot ? <View style={styles.foot}>{foot}</View> : null}
       </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }
 
-const c = theme.colors;
 const styles = StyleSheet.create({
-  wall: { flex: 1, backgroundColor: c.mur },
-  content: {
+  wall: { flex: 1, backgroundColor: theme.colors.mur },
+  page: {
     flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 22,
-    paddingHorizontal: 16,
-    paddingVertical: 24,
     width: '100%',
-    maxWidth: 420,
+    maxWidth: 480,
     alignSelf: 'center',
+    gap: 15,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 22,
   },
+  head: {
+    minHeight: theme.touche.zoneMin,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    alignContent: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  title: {
+    fontFamily: theme.fonts.feutre,
+    fontSize: 28,
+    lineHeight: 33,
+    color: theme.colors.etiquette,
+  },
+  foot: { marginTop: 'auto', paddingTop: 6, gap: 12 },
 });

@@ -33,7 +33,12 @@ export default function ForYouShelf() {
   const { perRow, poster } = usePosterGrid();
 
   return (
-    <TabScreen sign title={SHELF_NAMES['pour-toi']} back={{ label: 'Rechercher', onPress: back }}>
+    <TabScreen
+      help="rechercher"
+      sign
+      title={SHELF_NAMES['pour-toi']}
+      back={{ label: 'Rechercher', onPress: back }}
+    >
       <View style={styles.fill}>
         <FlatList
           key={perRow}

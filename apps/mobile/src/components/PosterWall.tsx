@@ -21,8 +21,8 @@ export function PosterWall({
   mine: MyFilms;
   moving?: boolean;
   header?: ReactElement;
-  /** Stable, or every film is drawn again. */
-  onOpen: (tmdbId: number) => void;
+  /** Stable, or every film is drawn again. Without it, a poster does what its « + » does. */
+  onOpen?: (tmdbId: number) => void;
 }) {
   const { perRow, poster } = usePosterGrid();
   const still = useReduceMotion();
