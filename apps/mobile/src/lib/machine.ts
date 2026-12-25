@@ -1,15 +1,15 @@
 import {
   CERTIFICATION_MIN_AGE,
   CERTIFICATIONS,
-  DISCOVER_LISTS,
+  SURPRISE_LISTS,
   certificationsUpTo,
   filterPool,
   spin,
   tmdbImage,
   type Category,
   type Certification,
-  type DiscoverList,
   type MachineFilm,
+  type SurpriseList,
 } from '@spinema/shared';
 
 /** Me, as the only member of a draw in my personal space. */
@@ -26,7 +26,7 @@ interface Surprise {
 export interface MachineSettings {
   source: Source;
   /** The shelf « Surprise » draws from. */
-  list: DiscoverList;
+  list: SurpriseList;
   maxCertification: Certification;
   /** Minutes, `null` for no limit. */
   maxRuntime: number | null;
@@ -46,7 +46,7 @@ export const NO_FILTER = {
 
 export const DEFAULT_SETTINGS: MachineSettings = {
   source: { kind: 'a-voir' },
-  list: 'tendances',
+  list: 'pour-toi',
   ...NO_FILTER,
 };
 
@@ -72,7 +72,7 @@ export function parseSettings(raw: unknown): MachineSettings {
   const r = raw as Record<string, unknown>;
   return {
     source: parseSource(r.source),
-    list: DISCOVER_LISTS.find((l) => l === r.list) ?? DEFAULT_SETTINGS.list,
+    list: SURPRISE_LISTS.find((l) => l === r.list) ?? DEFAULT_SETTINGS.list,
     maxCertification:
       CERTIFICATIONS.find((c) => c === r.maxCertification) ?? DEFAULT_SETTINGS.maxCertification,
     maxRuntime: RUNTIMES.some(([v]) => v === r.maxRuntime) ? (r.maxRuntime as number | null) : null,

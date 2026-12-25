@@ -89,7 +89,8 @@ Sans droit particulier, un membre peut : ajouter des films, partager les siens, 
 - **Tirage pondéré** (plus tard) : un mode séparé, choisi avant de lancer, où certains films ont plus de chances (🔥 « j'ai très envie », ancienneté dans la liste…).
 
 **Réglages**
-1. **Source** (une à la fois) : « À voir » (commun + partagés dans un salon), un carton (collection ou catégorie auto), ou **« Surprise »** : des films hors de ses listes, pris au hasard dans un rayon (tendances, populaires, mieux notés).
+1. **Source** (une à la fois) : « À voir » (commun + partagés dans un salon), un carton (collection ou catégorie auto), ou **« Surprise »** : des films hors de ses listes, pris au hasard dans un rayon (« Pour toi », tendances, populaires, mieux notés).
+   « Pour toi » part des recommandations de TMDB pour les films de la personne : un film aimé compte double, un film à voir compte simple, un film « Pas pour moi » retire des points. Il lui faut trois films ; d'ici là, « Surprise » pioche dans les tendances. Calculé par l'API (`apps/api/src/taste.ts`), rien n'est envoyé à TMDB sur la personne.
 2. **Filtres** : genre(s), type, durée max, période, pays / langue, note minimale, classification (limitée par l'âge, voir ci-dessus).
 3. **Déjà vus** — tout décoché par défaut (= personne ne l'a vu) :
    ```
@@ -255,7 +256,7 @@ movies             tmdb_id (PK), title, original_title, release_date, year, post
                    backdrop_path, runtime, genres (int[]), overview, vote_average,
                    original_language, countries (text[]), directors (jsonb), cast (jsonb),
                    certification_fr ('U'|'10'|'12'|'16'|'18'|null = non classé),
-                   trailer_youtube_key, refreshed_at                      ← cache TMDB
+                   trailer_youtube_key, recommended (int[]), refreshed_at  ← cache TMDB
 
 library_items      id, space_id, tmdb_id, created_at                   UNIQUE(space_id, tmdb_id)
                    → perso : mon « À voir » ; salon : l'« À voir » commun
@@ -266,7 +267,8 @@ library_shares     library_item_id (item de mon perso), space_id (salon), shared
 collections        id, space_id, name, emoji, position, created_by, created_at
 collection_items   collection_id, tmdb_id, added_at                    PK(collection_id, tmdb_id)
 
-watched            user_id, tmdb_id, watched_at, source ('app')       PK(user_id, tmdb_id)
+watched            user_id, tmdb_id, watched_at, source ('app'),      PK(user_id, tmdb_id)
+                   liked (bool, null = pas d'avis)
 
 spin_sessions      id, space_id, opened_by, vetos_per_member,
                    vote_timeout_s (null = pas de délai), config (jsonb),

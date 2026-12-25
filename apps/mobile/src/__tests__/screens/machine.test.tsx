@@ -404,6 +404,24 @@ describe('tonight’s film', () => {
     expect(api.showFilm).toHaveBeenCalledWith(2);
   });
 
+  it('may be liked or not, on the ticket', async () => {
+    await openTonight();
+    api.getNowShowing.mockResolvedValue(null);
+    await press('Je l’ai vu');
+    await screen.findByText('Tu l’as aimé ?');
+    api.markSeen.mockRejectedValueOnce(offline());
+    await press('Pas pour moi');
+    expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
+    await press('J’ai aimé');
+    expect(await screen.findByText('C’est noté : plus de films comme ça')).toBeTruthy();
+    expect(api.markSeen).toHaveBeenLastCalledWith(2, true);
+    expect(screen.queryByText(films.OFFLINE)).toBeNull();
+    await press('Annuler');
+    expect(api.markSeen).toHaveBeenLastCalledWith(2, null);
+    // The film is still seen.
+    expect(api.unmarkSeen).not.toHaveBeenCalled();
+  });
+
   it('leaves room for a draw asked from a box', async () => {
     (settings.takeAsked as jest.Mock).mockReturnValueOnce(true);
     await open();
@@ -418,8 +436,8 @@ describe('a surprise', () => {
     film(13, { inMyList: false }),
   ];
   beforeEach(() => {
-    api.getSurprise.mockResolvedValue(found);
-    saved.mockResolvedValue({ source: { kind: 'surprise' } });
+    api.getSurprise.mockResolvedValue({ missing: 0, films: found });
+    saved.mockResolvedValue({ source: { kind: 'surprise' }, list: 'tendances' });
   });
 
   it('comes from elsewhere, and may join my films', async () => {
@@ -464,9 +482,27 @@ describe('a surprise', () => {
     await press('Réessayer');
     expect(await screen.findByText('Je cherche des films…')).toBeTruthy();
     await press('À voir');
-    api.getSurprise.mockResolvedValue([]);
+    api.getSurprise.mockResolvedValue({ missing: 0, films: [] });
     await press('Surprise');
     expect(await screen.findByText(/Tu as déjà tout ce qu’il y a ici/)).toBeTruthy();
+    await press('Réglages');
+    await press('Pour toi');
+    await press('Fermer');
+    expect(await screen.findByText(/Je n’ai plus rien à te conseiller/)).toBeTruthy();
+  });
+
+  it('is chosen for me, or among the trends until it knows my tastes', async () => {
+    saved.mockResolvedValue({ source: { kind: 'surprise' } });
+    api.getSurprise.mockResolvedValueOnce({ missing: 2, films: found });
+    await open('TENDANCES');
+    expect(api.getSurprise.mock.calls[0]![0]).toBe('list=pour-toi&maxCertification=18');
+    expect(
+      await screen.findByText('Dans les tendances, le temps de connaître tes goûts'),
+    ).toBeTruthy();
+    await draw();
+    await press('Retour à la machine');
+    expect(await screen.findByText('Hors de ta liste, choisis pour toi')).toBeTruthy();
+    expect(screen.getByText('POUR TOI')).toBeTruthy();
   });
 });
 

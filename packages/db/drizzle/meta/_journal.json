@@ -43,6 +43,13 @@
       "when": 1798102716672,
       "tag": "0005_watch_offers",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798218300615,
+      "tag": "0006_tastes",
+      "breakpoints": true
     }
   ]
 }

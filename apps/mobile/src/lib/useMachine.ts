@@ -28,7 +28,7 @@ import {
 } from './machine';
 import { loadMachineSettings, loadSound, saveMachineSettings, takeAsked } from './settings';
 import { buzz, play } from './sound';
-import { useFilmKeys } from './useFilmKeys';
+import { NOTED, useFilmKeys } from './useFilmKeys';
 import { useFocusLoad } from './useFocusLoad';
 import { useReduceMotion } from './useReduceMotion';
 import { useSurprise } from './useSurprise';
@@ -253,13 +253,14 @@ export function useMachine(open: boolean) {
     said: { icon: 'vu' | 'ejecter'; text: string },
     work: () => Promise<unknown>,
     undo?: () => Promise<unknown>,
+    onOpinion?: (liked: boolean) => void,
   ) {
     if (!nowShowing) return;
     setError(null);
     setShowing(null);
     try {
       await inTurn(work);
-      tell({ ...said, undo: putBack(nowShowing, null, undo) });
+      tell({ ...said, undo: putBack(nowShowing, null, undo), onOpinion });
       void refresh();
     } catch (e) {
       setShowing(nowShowing);
@@ -275,7 +276,24 @@ export function useMachine(open: boolean) {
       { icon: 'vu', text: 'Rangé dans tes films déjà vus' },
       () => markSeen(tmdbId),
       already ? undefined : () => unmarkSeen(tmdbId),
+      (liked) => void rate(tmdbId, liked),
     );
+  }
+
+  /** « J'ai aimé » or « Pas pour moi », on the ticket of a film just seen. */
+  async function rate(tmdbId: number, liked: boolean) {
+    setError(null);
+    try {
+      await inTurn(() => markSeen(tmdbId, liked));
+      tell({
+        ...NOTED(liked),
+        undo: undoing(async () => {
+          await inTurn(() => markSeen(tmdbId, null)).catch((e: unknown) => setError(messageOf(e)));
+        }),
+      });
+    } catch (e) {
+      setError(messageOf(e));
+    }
   }
 
   return {

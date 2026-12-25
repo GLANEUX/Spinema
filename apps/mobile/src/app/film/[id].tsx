@@ -9,9 +9,10 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme, tmdbImage, type Film, type FilmSummary } from '@spinema/shared';
 import { BoxSheet } from '../../components/BoxSheet';
@@ -19,16 +20,21 @@ import { CertPlate } from '../../components/CertBadge';
 import { Icon } from '../../components/Icon';
 import { Key } from '../../components/Key';
 import { Note } from '../../components/Memo';
+import { Opinion } from '../../components/Opinion';
 import { PosterArt } from '../../components/Poster';
+import { ShelfRow } from '../../components/ShelfRow';
 import { Ticket } from '../../components/Ticket';
 import { WatchList } from '../../components/WatchList';
 import type { IconName } from '../../components/icons';
 import { knownFilm } from '../../lib/films';
 import { formatDay, formatNote, formatRuntime, listOf, sinceDate } from '../../lib/format';
 import { useFilmPage } from '../../lib/useFilmPage';
+import { useMyFilms } from '../../lib/useMyFilms';
 import { useReduceMotion } from '../../lib/useReduceMotion';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+/** Over this one: closing it comes back here. */
+const openFilm = (tmdbId: number) => router.push(`/film/${tmdbId}`);
 
 /**
  * Film page: the back of the VHS box, coming up over the list. Its keys never close it: the cross,
@@ -40,6 +46,9 @@ export default function FilmPage() {
   const page = useFilmPage(tmdbId);
   const insets = useSafeAreaInsets();
   const still = useReduceMotion();
+  const { width } = useWindowDimensions();
+  const focused = useIsFocused();
+  const mine = useMyFilms();
   const [filing, setFiling] = useState(false);
   const boxesBefore = useRef<string[]>([]);
   const rise = useRef(new Animated.Value(1)).current;
@@ -52,7 +61,7 @@ export default function FilmPage() {
     }).start();
   }, [rise]);
 
-  const { film } = page;
+  const { film, closeFilms } = page;
   // What the list already showed, while the rest is on its way.
   const cover: FilmSummary | undefined = film ?? knownFilm(tmdbId);
 
@@ -69,16 +78,9 @@ export default function FilmPage() {
 
   return (
     <View style={styles.page}>
-      <Pressable
-        style={StyleSheet.absoluteFill}
-        onPress={close}
-        accessible={false}
-        importantForAccessibility="no"
-      />
       <Animated.View
         style={[
-          styles.case,
-          { marginTop: insets.top + 20 },
+          styles.fill,
           !still && {
             transform: [
               { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [0, 220] }) },
@@ -86,76 +88,115 @@ export default function FilmPage() {
           },
         ]}
       >
-        <View style={styles.paper}>
-          <View style={styles.stripes}>
-            {[c.rouge, c.orange, c.moutarde, c.bleuVert].map((color) => (
-              <View key={color} style={{ flex: 1, backgroundColor: color }} />
-            ))}
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Fermer la fiche"
-            onPress={close}
-            style={styles.close}
-          >
-            <Icon name="fermer" />
-          </Pressable>
-          <ScrollView
-            contentContainerStyle={[
-              styles.scroll,
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            {
+              paddingTop: insets.top + 20,
               // The last lines can always be read above the ticket.
-              { paddingBottom: insets.bottom + (page.ticket ? 124 : 28) },
-            ]}
-          >
-            {cover ? (
-              // Already large: past this, long words would be cut in two.
-              <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={1.25}>
-                {cover.title}
-              </Text>
-            ) : null}
-            {film ? (
-              <Content film={film}>
-                <View style={styles.acts}>
-                  <Act
-                    label="À voir"
-                    icon="avoir"
-                    on={film.inMyList && !film.seen}
-                    onPress={page.toggleList}
-                  />
-                  <Act label="Je l’ai vu" icon="vu" on={film.seen} onPress={page.toggleSeen} />
-                  <Act
-                    label="Dans un carton"
-                    icon="carton"
-                    on={film.collectionIds.length > 0}
-                    opens
-                    onPress={openBoxes}
-                  />
-                </View>
-                {page.actionError ? <Note tone="error">{page.actionError}</Note> : null}
-              </Content>
-            ) : (
-              <>
+              paddingBottom: page.ticket ? insets.bottom + (page.ticket.onOpinion ? 210 : 100) : 0,
+            },
+          ]}
+        >
+          {/* The dark around the box. */}
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={close}
+            accessible={false}
+            importantForAccessibility="no"
+          />
+          <View style={[styles.case, closeFilms.length > 0 ? styles.closed : styles.grow]}>
+            <View style={styles.paper}>
+              <View style={styles.stripes}>
+                {[c.rouge, c.orange, c.moutarde, c.bleuVert].map((color) => (
+                  <View key={color} style={[styles.fill, { backgroundColor: color }]} />
+                ))}
+              </View>
+              <View style={[styles.printed, { paddingBottom: insets.bottom + 28 }]}>
                 {cover ? (
-                  <View style={styles.poster}>
-                    <PosterArt film={cover} still />
-                  </View>
+                  // Already large: past this, long words would be cut in two.
+                  <Text
+                    style={styles.title}
+                    accessibilityRole="header"
+                    maxFontSizeMultiplier={1.25}
+                  >
+                    {cover.title}
+                  </Text>
                 ) : null}
-                {page.error ? (
-                  <>
-                    <Note tone="error">{page.error}</Note>
-                    <Key label="Réessayer" tone="dark" onPress={page.retry} />
-                  </>
+                {film ? (
+                  <Content film={film}>
+                    <View style={styles.acts}>
+                      <Act
+                        label="À voir"
+                        icon="avoir"
+                        on={film.inMyList && !film.seen}
+                        onPress={page.toggleList}
+                      />
+                      <Act label="Je l’ai vu" icon="vu" on={film.seen} onPress={page.toggleSeen} />
+                      <Act
+                        label="Dans un carton"
+                        icon="carton"
+                        on={film.collectionIds.length > 0}
+                        opens
+                        onPress={openBoxes}
+                      />
+                    </View>
+                    {/* Asked on the ticket first; then it stays here, to be changed at any time. */}
+                    {film.seen && !page.ticket?.onOpinion ? (
+                      <Opinion liked={film.liked} onPick={page.rate} />
+                    ) : null}
+                    {page.actionError ? <Note tone="error">{page.actionError}</Note> : null}
+                  </Content>
                 ) : (
-                  <Text style={styles.body}>Je cherche la cassette…</Text>
+                  <>
+                    {cover ? (
+                      <View style={styles.poster}>
+                        <PosterArt film={cover} still />
+                      </View>
+                    ) : null}
+                    {page.error ? (
+                      <>
+                        <Note tone="error">{page.error}</Note>
+                        <Key label="Réessayer" tone="dark" onPress={page.retry} />
+                      </>
+                    ) : (
+                      <Text style={styles.body}>Je cherche la cassette…</Text>
+                    )}
+                  </>
                 )}
-              </>
-            )}
-          </ScrollView>
-        </View>
+              </View>
+            </View>
+          </View>
+          {closeFilms.length > 0 ? (
+            <View style={[styles.closeFilms, { paddingBottom: insets.bottom + 18 }]}>
+              <ShelfRow
+                name="Dans le même esprit"
+                films={closeFilms}
+                mine={mine}
+                // Three, and the edge of a fourth: there are more.
+                width={Math.min(120, (width - 65) / 3.2)}
+                moving={focused}
+                onOpen={openFilm}
+              />
+            </View>
+          ) : null}
+        </ScrollView>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Fermer la fiche"
+          onPress={close}
+          style={[styles.close, { top: insets.top + 54 }]}
+        >
+          <Icon name="fermer" />
+        </Pressable>
       </Animated.View>
       {page.ticket ? (
         <View style={[styles.ticket, { bottom: insets.bottom + 18 }]}>
           <Ticket message={page.ticket} onGone={page.dropTicket} />
+        </View>
+      ) : mine.error ? (
+        <View style={[styles.ticket, { bottom: insets.bottom + 18 }]}>
+          <Ticket message={{ ...mine.error, icon: 'alerte' }} onGone={mine.dropError} />
         </View>
       ) : null}
       <BoxSheet
@@ -337,8 +378,12 @@ const c = theme.colors;
 const SOFT = '#4A443C';
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.62)' },
+  fill: { flex: 1 },
+  grow: { flexGrow: 1 },
+  /** Its lower edge shows, the wall being under it. */
+  closed: { paddingBottom: 8 },
+  scroll: { flexGrow: 1 },
   case: {
-    flex: 1,
     marginHorizontal: 12,
     paddingTop: 8,
     paddingRight: 8,
@@ -347,13 +392,12 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 6,
     backgroundColor: '#14110F',
   },
-  paper: { flex: 1, backgroundColor: '#F1E8D4' },
+  paper: { flexGrow: 1, backgroundColor: '#F1E8D4' },
   stripes: { height: 16 },
   close: {
     position: 'absolute',
-    top: 26,
-    right: 10,
-    zIndex: 2,
+    // Over the edge of the box: it hides less of what scrolls under it.
+    right: 6,
     width: theme.touche.zoneMin,
     height: theme.touche.zoneMin,
     borderRadius: theme.touche.zoneMin / 2,
@@ -361,10 +405,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scroll: { paddingHorizontal: 14, paddingTop: 16, gap: 14 },
+  printed: { paddingHorizontal: 14, paddingTop: 16, gap: 14 },
+  /** The wall of the video club, under the box. */
+  closeFilms: { paddingTop: 22, backgroundColor: c.mur },
   title: {
     minHeight: 44,
-    paddingRight: 52,
+    paddingRight: 32,
     fontFamily: theme.fonts.imprime,
     fontSize: 32,
     lineHeight: 35,

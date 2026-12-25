@@ -31,7 +31,7 @@ describe('TMDB client', () => {
     const movie = await tmdb.movie(10);
     expect(movie).toMatchObject({ id: 10, genres: [], videos: { results: [] } });
     expect(String(fetch.mock.calls[0]![0])).toContain(
-      'append_to_response=release_dates%2Cvideos%2Ccredits%2Cwatch%2Fproviders',
+      'append_to_response=release_dates%2Cvideos%2Ccredits%2Cwatch%2Fproviders%2Crecommendations',
     );
     expect(movie!['watch/providers']).toBeUndefined();
     expect(await tmdb.movie(99)).toBeNull();

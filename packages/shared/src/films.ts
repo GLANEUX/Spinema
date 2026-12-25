@@ -132,6 +132,8 @@ export interface Film extends FilmSummary {
   addedAt: string | null;
   /** The signed-in person has seen it (PLAN.md « Vu / pas vu »). */
   seen: boolean;
+  /** Seen, they liked it or it was not for them; null = not said. */
+  liked: boolean | null;
   /** Ids of the signed-in person's collections holding it. */
   collectionIds: string[];
 }
@@ -176,6 +178,31 @@ export interface FilmSearch {
 export const DISCOVER_LISTS = ['tendances', 'populaires', 'mieux-notes'] as const;
 export type DiscoverList = (typeof DISCOVER_LISTS)[number];
 
+/** « Surprise » also draws from what is made for me. */
+export const SURPRISE_LISTS = ['pour-toi', ...DISCOVER_LISTS] as const;
+export type SurpriseList = (typeof SURPRISE_LISTS)[number];
+
+/** « Parce que tu as aimé Coraline », and the films that go with it. */
+export interface ForYouGroup {
+  because: 'aime' | 'a-voir';
+  film: { tmdbId: number; title: string };
+  films: FilmSummary[];
+}
+
+/** « Pour toi »: films recommended after those I liked or want to see. */
+export interface ForYou {
+  /** Films to add before there is something to go by; 0 once there is. */
+  missing: number;
+  groups: ForYouGroup[];
+}
+
+/** What a shelf needs to know about my films: ids only, there can be thousands. */
+export interface MyFilmIds {
+  /** In my « À voir », and not seen yet. */
+  toSee: number[];
+  seen: number[];
+}
+
 /** The decade labels of « Trouver », newest first; `from` null = everything before `to`. */
 export const DECADES = [
   { key: '2020', label: 'années 2020', from: 2020, to: 2029 },
@@ -214,6 +241,13 @@ export interface MachineSetup {
   /** My age: the certifications I may tick. */
   age: number;
   films: MachineFilm[];
+}
+
+/** What « Surprise » found for the machine. */
+export interface SurpriseFilms {
+  films: MachineFilm[];
+  /** Asked for « Pour toi » without enough to go by: films to add, and trends until then. */
+  missing: number;
 }
 
 /** « À l'affiche »: the film accepted from the machine, one per space. */

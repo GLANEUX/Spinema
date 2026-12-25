@@ -22,12 +22,12 @@ Ces deux pages restent accessibles sans le code d'accès du staging, en attendan
 
 **Types de données**
 
-| Catégorie Google                                                  | Donnée                                | Collectée | Obligatoire | Finalités                                                   |
-| ----------------------------------------------------------------- | ------------------------------------- | --------- | ----------- | ----------------------------------------------------------- |
-| Infos personnelles > Adresse e-mail                               | e-mail du compte                      | oui       | oui         | Fonctionnement de l'appli, Gestion du compte                |
-| Infos personnelles > ID utilisateur                               | pseudo                                | oui       | oui         | Fonctionnement de l'appli, Gestion du compte                |
-| Infos personnelles > Autres infos                                 | date de naissance                     | oui       | oui         | Fonctionnement de l'appli (âge minimum, filtrage des films) |
-| Activité dans l'appli > Autres contenus générés par l'utilisateur | listes, collections, films vus, votes | oui       | oui         | Fonctionnement de l'appli                                   |
+| Catégorie Google                                                  | Donnée                                                    | Collectée | Obligatoire | Finalités                                                   |
+| ----------------------------------------------------------------- | --------------------------------------------------------- | --------- | ----------- | ----------------------------------------------------------- |
+| Infos personnelles > Adresse e-mail                               | e-mail du compte                                          | oui       | oui         | Fonctionnement de l'appli, Gestion du compte                |
+| Infos personnelles > ID utilisateur                               | pseudo                                                    | oui       | oui         | Fonctionnement de l'appli, Gestion du compte                |
+| Infos personnelles > Autres infos                                 | date de naissance                                         | oui       | oui         | Fonctionnement de l'appli (âge minimum, filtrage des films) |
+| Activité dans l'appli > Autres contenus générés par l'utilisateur | listes, collections, films vus, films aimés ou non, votes | oui       | oui         | Fonctionnement de l'appli, Personnalisation (« Pour toi »)  |
 
 **Non collecté** : position, contacts, photos et vidéos, audio, fichiers, agenda, messages, santé, finances, historique de navigation, identifiants publicitaires, rapports de plantage (pour l'instant).
 

@@ -17,6 +17,7 @@ import {
   type FilmSearch,
   type FilmSummary,
   type ListedFilm,
+  type MyFilmIds,
   type WatchKind,
   type WatchOffer,
 } from '@spinema/shared';
@@ -124,6 +125,7 @@ export function toRow(movie: TmdbMovie, refreshedAt: Date): MovieRow {
     certification: frenchCertification(movie.release_dates.results),
     trailerYoutubeKey: pickTrailer(movie.videos.results),
     watchOffers: offers ? pickOffers(offers.results.FR) : null,
+    recommended: movie.recommendations?.results.map((r) => r.id) ?? null,
     refreshedAt,
   };
 }
@@ -205,13 +207,17 @@ const searchQuery = z.object({
   q: z.string().trim().min(1).max(100),
   page: z.coerce.number().int().min(1).max(50).default(1),
 });
+/** `35,80`: comedies or crime films. */
+export const genreIds = z
+  .string()
+  .max(200)
+  .transform((ids) => ids.split(',').map(Number))
+  .refine((ids) => ids.every((id) => id in GENRES));
 const discoverQuery = z.object({
   list: z.enum(DISCOVER_LISTS).default('populaires'),
-  genre: z.coerce
-    .number()
-    .int()
-    .refine((id) => id in GENRES)
-    .optional(),
+  genres: genreIds.optional(),
+  /** A single one: the app before V0.3. */
+  genre: genreIds.optional(),
   decade: z.enum(DECADES.map((d) => d.key) as [string, ...string[]]).optional(),
   page: z.coerce.number().int().min(1).max(MAX_TMDB_PAGE).default(1),
 });
@@ -322,12 +328,13 @@ export type FilmContext = ReturnType<typeof createFilmContext>;
 export async function registerFilms(app: FastifyInstance, context: FilmContext, tmdb: Tmdb) {
   const { db, films, member, badRequest, notFound, withTmdb, visibleFilm } = context;
 
-  async function hasSeen(userId: string, tmdbId: number) {
+  /** Whether this person saw the film, and liked it. */
+  async function watchedBy(userId: string, tmdbId: number) {
     const [row] = await db
-      .select({ at: schema.watched.watchedAt })
+      .select({ liked: schema.watched.liked })
       .from(schema.watched)
       .where(and(eq(schema.watched.userId, userId), eq(schema.watched.tmdbId, tmdbId)));
-    return Boolean(row);
+    return row;
   }
 
   async function collectionsWith(spaceId: string, tmdbId: number) {
@@ -386,7 +393,7 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
       if (!query.success) return badRequest(reply, 'Ce rayon n’existe pas.');
       const user = await member(request, reply);
       if (!user) return reply;
-      const { list, genre, decade, page } = query.data;
+      const { list, genre, genres = genre, decade, page } = query.data;
       const years = DECADES.find((d) => d.key === decade);
       // For a minor, TMDB already leaves out what is too old, so pages are not half empty.
       const highest = allowedCertifications(user.age).at(-1) as Certification;
@@ -394,7 +401,7 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
         shelfPage(tmdb, list, {
           page,
           highest,
-          genres: genre ? [genre] : undefined,
+          genres,
           fromYear: years?.from,
           toYear: years?.to,
         }),
@@ -409,9 +416,9 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
     if (!user) return reply;
     const row = await visibleFilm(reply, user, params.data.tmdbId);
     if (!row) return reply;
-    const [addedAt, seen, collectionIds] = await Promise.all([
+    const [addedAt, watched, collectionIds] = await Promise.all([
       listedAt(user.spaceId, row.tmdbId),
-      hasSeen(user.id, row.tmdbId),
+      watchedBy(user.id, row.tmdbId),
       collectionsWith(user.spaceId, row.tmdbId),
     ]);
     const film: Film = {
@@ -431,10 +438,33 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
       watch: row.watchOffers,
       inMyList: addedAt !== null,
       addedAt: addedAt?.toISOString() ?? null,
-      seen,
+      seen: watched !== undefined,
+      liked: watched?.liked ?? null,
       collectionIds,
     };
     return film;
+  });
+
+  // Where my films are, for the corners of the posters in « Rechercher ».
+  app.get('/me/films', async (request, reply) => {
+    const user = await member(request, reply);
+    if (!user) return reply;
+    const [listed, watched] = await Promise.all([
+      db
+        .select({ tmdbId: schema.libraryItem.tmdbId })
+        .from(schema.libraryItem)
+        .where(eq(schema.libraryItem.spaceId, user.spaceId)),
+      db
+        .select({ tmdbId: schema.watched.tmdbId })
+        .from(schema.watched)
+        .where(eq(schema.watched.userId, user.id)),
+    ]);
+    const seen = new Set(watched.map((row) => row.tmdbId));
+    const body: MyFilmIds = {
+      toSee: listed.map((row) => row.tmdbId).filter((id) => !seen.has(id)),
+      seen: [...seen],
+    };
+    return body;
   });
 
   // --- My « À voir »: the films of my personal space. Only ever my own space. ---

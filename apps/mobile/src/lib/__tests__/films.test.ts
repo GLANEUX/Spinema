@@ -10,7 +10,11 @@ import {
   getCategories,
   getCollection,
   getCollections,
+  getCloseFilms,
   getFilm,
+  getForYou,
+  getMyFilms,
+  getSurprise,
   markSeen,
   removeFromCollection,
   renameCollection,
@@ -51,13 +55,13 @@ describe('films client', () => {
 
   it('asks a crate of films, narrowed or not', async () => {
     fetchMock.mockResolvedValue(answer(200, { page: 1, totalPages: 1, results: [] }));
-    await discoverFilms({ list: 'tendances', genre: null, decade: null }, 1);
+    await discoverFilms({ list: 'tendances', genres: [], decade: null }, 1);
     expect(fetchMock.mock.calls[0]![0]).toBe(
       'https://api.test/films/discover?list=tendances&page=1',
     );
-    await discoverFilms({ list: 'mieux-notes', genre: 27, decade: 'avant-1970' }, 3);
+    await discoverFilms({ list: 'mieux-notes', genres: [27, 35], decade: 'avant-1970' }, 3);
     expect(fetchMock.mock.calls[1]![0]).toBe(
-      'https://api.test/films/discover?list=mieux-notes&page=3&genre=27&decade=avant-1970',
+      'https://api.test/films/discover?list=mieux-notes&page=3&genres=27%2C35&decade=avant-1970',
     );
   });
 
@@ -87,12 +91,43 @@ describe('films client', () => {
     expect(fetchMock.mock.calls[3]![0]).toBe('https://api.test/me/a-voir/3');
   });
 
+  it('reads « Pour toi », what goes with a film, and which are mine', async () => {
+    const groups = [{ because: 'aime', film: { tmdbId: 1, title: 'A' }, films: [{ tmdbId: 71 }] }];
+    fetchMock.mockResolvedValueOnce(answer(200, { missing: 0, groups }));
+    expect(await getForYou()).toEqual({ missing: 0, groups });
+    fetchMock.mockResolvedValueOnce(answer(200, { films: [{ tmdbId: 72 }] }));
+    expect(await getCloseFilms(1)).toEqual([{ tmdbId: 72 }]);
+    fetchMock.mockResolvedValueOnce(answer(200, { toSee: [1], seen: [] }));
+    expect(await getMyFilms()).toEqual({ toSee: [1], seen: [] });
+    fetchMock.mockResolvedValueOnce(answer(200, { missing: 1, films: [] }));
+    expect(await getSurprise('list=pour-toi')).toEqual({ missing: 1, films: [] });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'https://api.test/me/pour-toi',
+      'https://api.test/films/1/proches',
+      'https://api.test/me/films',
+      'https://api.test/me/machine/surprise?list=pour-toi',
+    ]);
+    // Their pages will open with their title and poster.
+    expect([knownFilm(71), knownFilm(72)]).toEqual([{ tmdbId: 71 }, { tmdbId: 72 }]);
+  });
+
+  it('says whether a film was liked, or takes it back', async () => {
+    fetchMock.mockResolvedValue(answer(200, { film: { tmdbId: 1, seen: true } }));
+    await markSeen(1, true);
+    await markSeen(1, null);
+    expect(fetchMock.mock.calls.map(([, init]) => init?.body)).toEqual([
+      '{"liked":true}',
+      '{"liked":null}',
+    ]);
+  });
+
   it('marks films seen and handles collections and categories', async () => {
     const url = (i: number) => fetchMock.mock.calls[i]![0];
     const init = (i: number) => fetchMock.mock.calls[i]![1] as RequestInit;
     fetchMock.mockResolvedValueOnce(answer(200, { film: { tmdbId: 1, seen: true } }));
     await markSeen(1);
     expect([url(0), init(0).method]).toEqual(['https://api.test/me/vus/1', 'PUT']);
+    expect(init(0).body).toBeUndefined();
     fetchMock.mockResolvedValueOnce(answer(204));
     await unmarkSeen(1);
     expect(init(1).method).toBe('DELETE');

@@ -402,6 +402,8 @@ describe('discover', () => {
       fromYear: 1990,
       toYear: 1999,
     });
+    await get('/films/discover?genres=27,35', cookie);
+    expect(lastDiscover).toMatchObject({ page: 1, sort: 'popular', genres: [27, 35] });
     await get('/films/discover?decade=avant-1970', cookie);
     expect(lastDiscover).toMatchObject({ fromYear: null, toYear: 1969 });
   });

@@ -5,16 +5,17 @@ import { and, eq, inArray, schema } from '@spinema/db';
 import {
   certificationsUpTo,
   CERTIFICATIONS,
-  DISCOVER_LISTS,
   filterPool,
-  GENRES,
   type Certification,
   type MachineFilm,
   type MachineSetup,
   type NowShowing,
+  SURPRISE_LISTS,
   type ScreenFilm,
+  type SurpriseFilms,
 } from '@spinema/shared';
 import {
+  genreIds,
   idParams,
   shelfPage,
   summary,
@@ -22,7 +23,8 @@ import {
   type FilmContext,
   type MovieRow,
 } from './films';
-import type { Tmdb } from './tmdb';
+import { recommendedTo, type Taste } from './taste';
+import type { FoundIds, Tmdb } from './tmdb';
 
 const machineColumns = {
   ...summaryColumns,
@@ -39,6 +41,15 @@ const onScreen = (row: MachineRow): ScreenFilm => ({
   genres: row.genres,
 });
 
+function shuffled<T>(items: T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = randomInt(i + 1);
+    [out[i], out[j]] = [out[j] as T, out[i] as T];
+  }
+  return out;
+}
+
 /** « Surprise » draws among the first pages of a shelf, taken at random: 200 films or so. */
 const SURPRISE_PAGES = 10;
 /** Films to draw from: enough for a few « Un autre ». */
@@ -47,14 +58,8 @@ const SURPRISE_FILMS = 20;
 const SURPRISE_TRIES = 4;
 
 const surpriseQuery = z.object({
-  list: z.enum(DISCOVER_LISTS).default('tendances'),
-  /** `35,80`: comedies and crime films. */
-  genres: z
-    .string()
-    .max(200)
-    .transform((ids) => ids.split(',').map(Number))
-    .refine((ids) => ids.every((id) => id in GENRES))
-    .optional(),
+  list: z.enum(SURPRISE_LISTS).default('tendances'),
+  genres: genreIds.optional(),
   maxRuntime: z.coerce.number().int().min(1).max(600).optional(),
   maxCertification: z.enum(CERTIFICATIONS).default('18'),
 });
@@ -64,7 +69,12 @@ const surpriseQuery = z.object({
  * the shared logic (packages/shared/src/draw.ts); the API gives it the films to draw from and
  * keeps « À l'affiche ».
  */
-export async function registerMachine(app: FastifyInstance, context: FilmContext, tmdb: Tmdb) {
+export async function registerMachine(
+  app: FastifyInstance,
+  context: FilmContext,
+  tmdb: Tmdb,
+  taste: Taste,
+) {
   const { db, films: cache, member, badRequest, notFound, withTmdb, visibleFilm } = context;
 
   app.get('/me/machine', async (request, reply) => {
@@ -114,26 +124,6 @@ export async function registerMachine(app: FastifyInstance, context: FilmContext
     return body;
   });
 
-  /** The films this person already has: to see, in a box or seen. */
-  async function knownFilms(user: { id: string; spaceId: string }) {
-    const lists = await Promise.all([
-      db
-        .select({ tmdbId: schema.libraryItem.tmdbId })
-        .from(schema.libraryItem)
-        .where(eq(schema.libraryItem.spaceId, user.spaceId)),
-      db
-        .select({ tmdbId: schema.collectionItem.tmdbId })
-        .from(schema.collectionItem)
-        .innerJoin(schema.collection, eq(schema.collection.id, schema.collectionItem.collectionId))
-        .where(eq(schema.collection.spaceId, user.spaceId)),
-      db
-        .select({ tmdbId: schema.watched.tmdbId })
-        .from(schema.watched)
-        .where(eq(schema.watched.userId, user.id)),
-    ]);
-    return new Set(lists.flat().map((row) => row.tmdbId));
-  }
-
   // « Surprise »: films from outside my list, for the phone to draw from.
   app.get(
     '/me/machine/surprise',
@@ -146,10 +136,24 @@ export async function registerMachine(app: FastifyInstance, context: FilmContext
       const { list, genres = [], maxRuntime, maxCertification } = query.data;
       const certifications = certificationsUpTo(maxCertification, user.age);
       const highest = certifications.at(-1) as Certification;
-      const known = await knownFilms(user);
-      const look = (page: number) => shelfPage(tmdb, list, { page, highest, genres, maxRuntime });
+      const known = await taste.knownFilms(user);
+      let missing = 0;
 
       const result = await withTmdb(reply, async () => {
+        const mine = list === 'pour-toi' ? await taste.of(user) : null;
+        missing = mine?.missing ?? 0;
+        // Too little to go by yet: this week's trends until then.
+        const shelf = list === 'pour-toi' ? 'tendances' : list;
+        let look = (page: number): Promise<FoundIds> =>
+          shelfPage(tmdb, shelf, { page, highest, genres, maxRuntime });
+        if (mine && missing === 0) {
+          const ids = shuffled(recommendedTo(mine.seeds, known));
+          look = async (page) => ({
+            page,
+            totalPages: Math.ceil(ids.length / SURPRISE_FILMS),
+            ids: ids.slice((page - 1) * SURPRISE_FILMS, page * SURPRISE_FILMS),
+          });
+        }
         const first = await look(1);
         const pages = Array.from(
           { length: Math.min(first.totalPages, SURPRISE_PAGES) },
@@ -178,7 +182,8 @@ export async function registerMachine(app: FastifyInstance, context: FilmContext
         return [...pool.values()];
       });
       if (!result.ok) return reply;
-      const body: { films: MachineFilm[] } = {
+      const body: SurpriseFilms = {
+        missing,
         films: result.value.map((row) => ({
           ...onScreen(row),
           seen: false,

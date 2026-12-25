@@ -6,11 +6,13 @@ import type {
   Film,
   FilmSearch,
   FilmSummary,
+  ForYou,
   ListedFilm,
-  MachineFilm,
   MachineSetup,
+  MyFilmIds,
   NowShowing,
   ShelfFilm,
+  SurpriseFilms,
 } from '@spinema/shared';
 import { API_URL } from './api';
 import { authClient } from './auth';
@@ -129,17 +131,32 @@ export const searchFilms = (query: string, page: number, signal?: AbortSignal) =
 
 export interface Shelf {
   list: DiscoverList;
-  genre: number | null;
+  /** Genre ids, empty for all. */
+  genres: number[];
   decade: DecadeKey | null;
 }
 
 /** « Rechercher » with nothing typed: trends, or the catalogue by popularity or rating. */
 export function discoverFilms(shelf: Shelf, page: number, signal?: AbortSignal) {
   const params = new URLSearchParams({ list: shelf.list, page: String(page) });
-  if (shelf.genre !== null) params.set('genre', String(shelf.genre));
+  if (shelf.genres.length > 0) params.set('genres', shelf.genres.join(','));
   if (shelf.decade !== null) params.set('decade', shelf.decade);
   return search(`/films/discover?${params.toString()}`, signal);
 }
+
+/** « Pour toi »: films recommended after those I liked or want to see. */
+export async function getForYou(signal?: AbortSignal) {
+  const mine = await request<ForYou>('/me/pour-toi', { signal });
+  remember(mine.groups.flatMap((group) => group.films));
+  return mine;
+}
+
+/** « Dans le même esprit ». */
+export const getCloseFilms = async (tmdbId: number, signal?: AbortSignal) =>
+  remember((await request<{ films: FilmSummary[] }>(`/films/${tmdbId}/proches`, { signal })).films);
+
+/** Where my films are, to tick them on the shelves. */
+export const getMyFilms = (signal?: AbortSignal) => request<MyFilmIds>('/me/films', { signal });
 
 export const getFilm = (tmdbId: number, signal?: AbortSignal) =>
   request<Film>(`/films/${tmdbId}`, { signal });
@@ -155,8 +172,12 @@ export const removeFromMyList = (tmdbId: number) =>
 
 // --- Seen films ---
 
-export const markSeen = (tmdbId: number) =>
-  request<{ film: ShelfFilm }>(`/me/vus/${tmdbId}`, { method: 'PUT' });
+/** `liked`: « J'ai aimé », « Pas pour moi », or null to take it back; left out, nothing is said. */
+export const markSeen = (tmdbId: number, liked?: boolean | null) =>
+  request<{ film: ShelfFilm }>(`/me/vus/${tmdbId}`, {
+    method: 'PUT',
+    body: liked === undefined ? undefined : { liked },
+  });
 
 export const getSeen = async (signal?: AbortSignal) =>
   remember(
@@ -227,8 +248,8 @@ export const getMachine = (signal?: AbortSignal) =>
   request<MachineSetup>('/me/machine', { signal });
 
 /** Films from outside my lists; `query` comes from `surpriseQuery`. */
-export const getSurprise = async (query: string, signal?: AbortSignal) =>
-  (await request<{ films: MachineFilm[] }>(`/me/machine/surprise?${query}`, { signal })).films;
+export const getSurprise = (query: string, signal?: AbortSignal) =>
+  request<SurpriseFilms>(`/me/machine/surprise?${query}`, { signal });
 
 export const getNowShowing = async (signal?: AbortSignal) =>
   (await request<{ nowShowing: NowShowing | null }>('/me/a-l-affiche', { signal })).nowShowing;

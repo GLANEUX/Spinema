@@ -10,8 +10,8 @@ import type {
   ListedFilm,
 } from '@spinema/shared';
 import * as SecureStore from 'expo-secure-store';
+import { QUESTION } from '../../components/Opinion';
 import * as films from '../../lib/films';
-import Find from '../../app/(tabs)/rechercher';
 import ToSee from '../../app/(tabs)/a-voir';
 import Categories from '../../app/(tabs)/categories';
 import Seen from '../../app/vus';
@@ -44,8 +44,8 @@ jest.mock('../../lib/films', () => {
   const actual = jest.requireActual('../../lib/films');
   return {
     ...actual,
-    searchFilms: jest.fn(),
-    discoverFilms: jest.fn(),
+    getCloseFilms: jest.fn(),
+    getMyFilms: jest.fn(),
     getFilm: jest.fn(),
     getMyList: jest.fn(),
     addToMyList: jest.fn(),
@@ -66,8 +66,8 @@ jest.mock('../../lib/films', () => {
 });
 
 const NAMES = [
-  'searchFilms',
-  'discoverFilms',
+  'getCloseFilms',
+  'getMyFilms',
   'getFilm',
   'getMyList',
   'addToMyList',
@@ -113,6 +113,7 @@ const film = (extra: Partial<Film> = {}): Film => ({
   trailerYoutubeKey: 'abc',
   inMyList: false,
   seen: false,
+  liked: null,
   collectionIds: [],
   ...extra,
 });
@@ -151,135 +152,11 @@ beforeEach(() => {
   // Tickets stay their usual time.
   jest.spyOn(AccessibilityInfo, 'getRecommendedTimeoutMillis').mockImplementation(async (ms) => ms);
   api.getMyList.mockResolvedValue([]);
+  api.getMyFilms.mockResolvedValue({ toSee: [], seen: [] });
+  api.getCloseFilms.mockResolvedValue([]);
   api.getSeen.mockResolvedValue([]);
   api.getCollections.mockResolvedValue([]);
   api.getCategories.mockResolvedValue([]);
-});
-
-describe('Rechercher', () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
-    api.discoverFilms.mockResolvedValue({ page: 1, totalPages: 1, results: [summary(9)] });
-  });
-  afterEach(() => jest.useRealTimers());
-  const search = async (text: string) => {
-    await fireEvent.changeText(screen.getByLabelText('Rechercher un film'), text);
-    await act(() => jest.advanceTimersByTimeAsync(500));
-  };
-
-  it('searches after a pause, then loads the next page at the end', async () => {
-    api.getMyList.mockResolvedValue([listed(2)]);
-    api.searchFilms
-      .mockResolvedValueOnce({ page: 1, totalPages: 2, results: [summary(1), summary(2)] })
-      .mockResolvedValueOnce({ page: 2, totalPages: 2, results: [summary(3)] });
-    await render(<Find />);
-    await fireEvent.changeText(screen.getByLabelText('Rechercher un film'), 'cor');
-    expect(screen.getByText('Je fouille les bacs…')).toBeTruthy();
-    await act(() => jest.advanceTimersByTimeAsync(500));
-    expect(api.searchFilms).toHaveBeenCalledWith('cor', 1, expect.anything());
-    expect(screen.getByText('2+ trouvés')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Film 2 est dans « À voir »' })).toBeTruthy();
-    await fireEvent(screen.getByTestId('results'), 'endReached');
-    expect(api.searchFilms).toHaveBeenLastCalledWith('cor', 2, expect.anything());
-    expect(screen.getByText('3 trouvés')).toBeTruthy();
-    await press('Film 3, 2001, Tous publics');
-    expect(router.push).toHaveBeenCalledWith('/film/3');
-    await search('');
-    expect(screen.queryByText('3 trouvés')).toBeNull();
-    expect(screen.getByText('Les tendances de la semaine')).toBeTruthy();
-  });
-
-  it('tries the crate again, keeps it when a next page fails, and skips repeated films', async () => {
-    api.discoverFilms.mockRejectedValueOnce(
-      new films.FilmsError('Le catalogue ne répond pas.', 503),
-    );
-    await render(<Find />);
-    await act(() => jest.advanceTimersByTimeAsync(0));
-    expect(screen.getByText('Le catalogue ne répond pas.')).toBeTruthy();
-    api.discoverFilms
-      .mockResolvedValueOnce({ page: 1, totalPages: 3, results: [summary(1), summary(2)] })
-      .mockRejectedValueOnce(new films.FilmsError('Le catalogue ne répond pas.', 503))
-      .mockResolvedValueOnce({ page: 2, totalPages: 3, results: [summary(2), summary(3)] });
-    await press('Réessayer');
-    expect(screen.getByRole('button', { name: 'Ajouter Film 2' })).toBeTruthy();
-    await fireEvent(screen.getByTestId('results'), 'endReached');
-    expect(screen.getByText('Le bac suivant n’est pas venu.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Ajouter Film 1' })).toBeTruthy();
-    await press('Réessayer');
-    expect(screen.queryByText('Le bac suivant n’est pas venu.')).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Ajouter Film 2' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Ajouter Film 3' })).toBeTruthy();
-  });
-
-  it('opens on this week’s trends, then narrows by sort, genre and decade', async () => {
-    api.discoverFilms
-      .mockResolvedValueOnce({ page: 1, totalPages: 3, results: [summary(1)] })
-      .mockResolvedValueOnce({ page: 2, totalPages: 3, results: [summary(2)] });
-    await render(<Find />);
-    await act(() => jest.advanceTimersByTimeAsync(0));
-    const shelf = (list: string, genre: number | null = null, decade: string | null = null) => [
-      { list, genre, decade },
-      1,
-      expect.anything(),
-    ];
-    expect(api.discoverFilms).toHaveBeenLastCalledWith(...shelf('tendances'));
-    expect(screen.getByText('Les tendances de la semaine')).toBeTruthy();
-    await fireEvent(screen.getByTestId('results'), 'endReached');
-    expect(api.discoverFilms).toHaveBeenLastCalledWith(
-      { list: 'tendances', genre: null, decade: null },
-      2,
-      expect.anything(),
-    );
-    expect(screen.getByRole('button', { name: 'Ajouter Film 2' })).toBeTruthy();
-
-    // A genre leaves the trends for the most popular.
-    await press('horreur');
-    await act(() => jest.advanceTimersByTimeAsync(0));
-    expect(api.discoverFilms).toHaveBeenLastCalledWith(...shelf('populaires', 27));
-    expect(screen.getByText('Les plus populaires en horreur')).toBeTruthy();
-    await press('Mieux notés');
-    await press('années 90');
-    await act(() => jest.advanceTimersByTimeAsync(0));
-    expect(api.discoverFilms).toHaveBeenLastCalledWith(...shelf('mieux-notes', 27, '1990'));
-    expect(screen.getByText('Les mieux notés en horreur des années 90')).toBeTruthy();
-    await press('tous les genres');
-    await press('avant 1970');
-    await act(() => jest.advanceTimersByTimeAsync(0));
-    expect(screen.getByText('Les mieux notés d’avant 1970')).toBeTruthy();
-    await press('toutes les époques');
-    await press('Populaires');
-    await act(() => jest.advanceTimersByTimeAsync(0));
-    expect(screen.getByText('Les plus populaires')).toBeTruthy();
-    // Back to the trends: the genre and decade go.
-    await press('horreur');
-    await press('Tendances');
-    await act(() => jest.advanceTimersByTimeAsync(0));
-    expect(api.discoverFilms).toHaveBeenLastCalledWith(...shelf('tendances'));
-  });
-
-  it('adds a film, and takes it back if the API refuses', async () => {
-    api.searchFilms.mockResolvedValue({ page: 1, totalPages: 1, results: [summary(1)] });
-    await render(<Find />);
-    await search('x');
-    expect(screen.getByText('1 trouvé')).toBeTruthy();
-    api.addToMyList.mockRejectedValueOnce(new films.FilmsError('Pas à ton âge.', 403));
-    await press('Ajouter Film 1');
-    expect(await screen.findByText('Pas à ton âge.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Ajouter Film 1' })).toBeTruthy();
-    api.addToMyList.mockResolvedValueOnce({ film: summary(1) });
-    await press('Ajouter Film 1');
-    expect(screen.getByRole('button', { name: 'Film 1 est dans « À voir »' })).toBeTruthy();
-  });
-
-  it('says when nothing is found, or when the catalogue is down', async () => {
-    api.searchFilms.mockResolvedValueOnce({ page: 1, totalPages: 0, results: [] });
-    await render(<Find />);
-    await search('zzz');
-    expect(screen.getByText('Aucun film trouvé.')).toBeTruthy();
-    api.searchFilms.mockRejectedValueOnce(new films.FilmsError('Le catalogue ne répond pas.', 503));
-    await search('zzzz');
-    expect(screen.getByText('Le catalogue ne répond pas.')).toBeTruthy();
-  });
 });
 
 describe('Fiche film', () => {
@@ -426,10 +303,73 @@ describe('Fiche film', () => {
     expect(api.addToMyList).toHaveBeenCalledWith(1);
     expect(api.unmarkSeen).toHaveBeenCalledWith(1);
     await undo();
-    expect(api.markSeen).toHaveBeenCalledWith(1);
+    expect(api.markSeen).toHaveBeenCalledWith(1, null);
     expect(api.removeFromMyList).toHaveBeenCalledWith(1);
     await press('Je l’ai vu');
     expect(await screen.findByText('Retiré de tes films déjà vus')).toBeTruthy();
+  });
+
+  it('asks if I liked it on the ticket, then keeps the answer on the page', async () => {
+    api.getFilm.mockResolvedValue(film());
+    await render(<FilmPage />);
+    await screen.findByText('Coraline');
+    expect(screen.queryByText(QUESTION)).toBeNull();
+    await press('Je l’ai vu');
+    expect(await screen.findByLabelText(`Rangé dans tes films déjà vus. ${QUESTION}`)).toBeTruthy();
+    // Once, not on the page too.
+    expect(screen.getAllByText(QUESTION)).toHaveLength(1);
+    await press('J’ai aimé');
+    expect(api.markSeen).toHaveBeenLastCalledWith(1, true);
+    expect(await screen.findByText('C’est noté : plus de films comme ça')).toBeTruthy();
+    expect([isOn('J’ai aimé'), isOn('Pas pour moi')]).toEqual([true, false]);
+    await press('Pas pour moi');
+    expect(await screen.findByText('C’est noté : moins de films comme ça')).toBeTruthy();
+    await undo();
+    expect(api.markSeen).toHaveBeenLastCalledWith(1, true);
+    expect(isOn('J’ai aimé')).toBe(true);
+    // The same again: nothing said.
+    await press('J’ai aimé');
+    expect(await screen.findByText('C’est oublié')).toBeTruthy();
+    expect(api.markSeen).toHaveBeenLastCalledWith(1, null);
+
+    // Taken back with « Je l'ai vu », and given back with « Annuler ».
+    await press('Pas pour moi');
+    await screen.findByText('C’est noté : moins de films comme ça');
+    await press('Je l’ai vu');
+    await screen.findByText('Retiré de tes films déjà vus');
+    expect(screen.queryByText(QUESTION)).toBeNull();
+    await undo();
+    expect(api.markSeen).toHaveBeenLastCalledWith(1, false);
+    expect(isOn('Pas pour moi')).toBe(true);
+  });
+
+  it('shows films in the same spirit under the box', async () => {
+    api.getFilm.mockResolvedValue(film());
+    api.getCloseFilms.mockResolvedValue([summary(5), summary(6)]);
+    api.getMyFilms.mockResolvedValue({ toSee: [6], seen: [] });
+    await render(<FilmPage />);
+    expect(await screen.findByRole('header', { name: 'Dans le même esprit' })).toBeTruthy();
+    expect(api.getCloseFilms).toHaveBeenCalledWith(1, expect.anything());
+    expect(isOn('Film 6, à voir')).toBe(true);
+    await press('Film 5, à voir');
+    expect(api.addToMyList).toHaveBeenCalledWith(5);
+    api.addToMyList.mockClear();
+    api.removeFromMyList.mockRejectedValueOnce(new films.FilmsError(films.OFFLINE, 0));
+    await press('Film 6, à voir');
+    expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
+    expect(isOn('Film 6, à voir')).toBe(true);
+    // Over this page: closing it comes back here.
+    await press('Film 5, Tous publics');
+    expect(router.push).toHaveBeenCalledWith('/film/5');
+  });
+
+  it('does without them when they do not come', async () => {
+    api.getFilm.mockResolvedValue(film());
+    api.getCloseFilms.mockRejectedValue(new films.FilmsError(films.OFFLINE, 0));
+    await render(<FilmPage />);
+    await screen.findByText('Un film de Henry Selick');
+    expect(screen.queryByText('Dans le même esprit')).toBeNull();
+    expect(screen.queryByText(films.OFFLINE)).toBeNull();
   });
 
   it('files the film in boxes, told and undone at once when the sheet closes', async () => {

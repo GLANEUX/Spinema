@@ -71,10 +71,10 @@ describe('machine settings', () => {
   });
 
   it('asks for a surprise the same way for the same settings', () => {
-    expect(surpriseQuery(DEFAULT_SETTINGS)).toBe('list=tendances&maxCertification=18');
+    expect(surpriseQuery(DEFAULT_SETTINGS)).toBe('list=pour-toi&maxCertification=18');
     expect(
       decodeURIComponent(surpriseQuery({ ...DEFAULT_SETTINGS, maxRuntime: 90, genres: [80, 35] })),
-    ).toBe('list=tendances&maxCertification=18&genres=35,80&maxRuntime=90');
+    ).toBe('list=pour-toi&maxCertification=18&genres=35,80&maxRuntime=90');
   });
 });
 

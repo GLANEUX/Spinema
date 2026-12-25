@@ -4,6 +4,7 @@ import { theme, type FilmSummary } from '@spinema/shared';
 import type { Tag } from '../lib/sort';
 import { useLargeText } from '../lib/useLargeText';
 import { useReduceMotion } from '../lib/useReduceMotion';
+import { Board } from './Board';
 import { LyingBox } from './LyingBox';
 import { Poster } from './Poster';
 
@@ -104,7 +105,7 @@ export function FilmShelf<T extends FilmSummary>({
                 />
               ))}
             </View>
-            {bare ? null : <View style={styles.board} />}
+            {bare ? null : <Board />}
           </View>
         )
       }
@@ -126,10 +127,4 @@ const styles = StyleSheet.create({
   lying: { paddingHorizontal: 16, paddingBottom: 3 },
   plank: { paddingBottom: 16 },
   row: { flexDirection: 'row', gap: GAP, paddingHorizontal: SIDE },
-  board: {
-    height: 14,
-    backgroundColor: theme.colors.boisClair,
-    borderBottomWidth: 6,
-    borderBottomColor: '#1F1712',
-  },
 });

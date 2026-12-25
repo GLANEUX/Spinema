@@ -47,6 +47,9 @@ const filmsBody = z.object({
   tmdbIds: z.array(idParams.shape.tmdbId).max(MAX_FILED_AT_ONCE),
 });
 
+/** « J'ai aimé » (true), « Pas pour moi » (false) or nothing to say; left out, it stays as it was. */
+const seenBody = z.object({ liked: z.boolean().nullable().optional() });
+
 const categoryColumns = {
   tmdbId: schema.movie.tmdbId,
   genres: schema.movie.genres,
@@ -164,14 +167,20 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
   app.put('/me/vus/:tmdbId', async (request, reply) => {
     const params = idParams.safeParse(request.params);
     if (!params.success) return notFound(reply);
+    const body = seenBody.safeParse(request.body ?? {});
+    if (!body.success) return badRequest(reply, 'Dis si tu as aimé ce film ou non.');
     const user = await member(request, reply);
     if (!user) return reply;
     const row = await visibleFilm(reply, user, params.data.tmdbId);
     if (!row) return reply;
-    await db
-      .insert(schema.watched)
-      .values({ userId: user.id, tmdbId: row.tmdbId })
-      .onConflictDoNothing();
+    const { liked } = body.data;
+    const seen = db.insert(schema.watched).values({ userId: user.id, tmdbId: row.tmdbId, liked });
+    await (liked === undefined
+      ? seen.onConflictDoNothing()
+      : seen.onConflictDoUpdate({
+          target: [schema.watched.userId, schema.watched.tmdbId],
+          set: { liked },
+        }));
     // Seen: it leaves my « À l'affiche » (PLAN.md « Résultat »).
     await db
       .delete(schema.nowShowing)

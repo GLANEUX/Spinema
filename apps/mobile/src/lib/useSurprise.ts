@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { MachineFilm } from '@spinema/shared';
+import type { MachineFilm, SurpriseFilms } from '@spinema/shared';
 import { getSurprise, messageOf } from './films';
 
 const NONE: MachineFilm[] = [];
@@ -10,7 +10,7 @@ const NONE: MachineFilm[] = [];
  * being changed (`waiting`).
  */
 export function useSurprise(query: string | null, waiting: boolean) {
-  const [found, setFound] = useState<{ query: string; films: MachineFilm[] } | null>(null);
+  const [found, setFound] = useState<({ query: string } & SurpriseFilms) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   /** What was last fetched: the same settings again are not a reason to ask again. */
@@ -22,9 +22,9 @@ export function useSurprise(query: string | null, waiting: boolean) {
     const ctrl = new AbortController();
     setError(null);
     getSurprise(query, ctrl.signal)
-      .then((films) => {
+      .then((answer) => {
         done.current = wanted;
-        setFound({ query, films });
+        setFound({ query, ...answer });
       })
       .catch((e: unknown) => {
         if (!ctrl.signal.aborted) setError(messageOf(e));
@@ -34,6 +34,8 @@ export function useSurprise(query: string | null, waiting: boolean) {
 
   return {
     films: found?.films ?? NONE,
+    /** « Pour toi » does not know my tastes yet: these are trends. */
+    learning: (found?.missing ?? 0) > 0,
     /** Other settings than those of the films at hand. */
     stale: query !== null && found?.query !== query,
     error,
