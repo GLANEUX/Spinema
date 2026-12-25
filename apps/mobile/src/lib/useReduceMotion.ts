@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
+import { useComfort } from './comfort';
 
-/** The phone's « Supprimer les animations » setting, followed while the app is open. */
+/** « Moins d'animations » in « Réglages », or the phone's own « Supprimer les animations ». */
 export function useReduceMotion(): boolean {
+  const calm = useComfort('calm');
   const [reduce, setReduce] = useState(false);
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled()
@@ -11,5 +13,5 @@ export function useReduceMotion(): boolean {
     const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
     return () => subscription.remove();
   }, []);
-  return reduce;
+  return calm || reduce;
 }

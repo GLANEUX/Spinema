@@ -1,13 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  BackHandler,
-  FlatList,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { BackHandler, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { theme, type DiscoverList } from '@spinema/shared';
 import { Empty } from '../../../components/Empty';
@@ -26,6 +18,7 @@ import { SHELF_NAMES, mixed } from '../../../lib/shelves';
 import { useFilmPages, type FilmPages } from '../../../lib/useFilmPages';
 import { useFocusLoad } from '../../../lib/useFocusLoad';
 import { useMyFilms, type MyFilms } from '../../../lib/useMyFilms';
+import { Text } from '../../../components/Text';
 
 /** Pause in typing before searching. */
 const SEARCH_DELAY = 400;

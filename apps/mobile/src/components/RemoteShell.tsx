@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@spinema/shared';
 import { useLargeText } from '../lib/useLargeText';
+import { useReduceMotion } from '../lib/useReduceMotion';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 import type { IconName } from './icons';
+import { Text } from './Text';
 
 /** The black plastic of every remote: it comes up over the page, which still shows above it. */
 export function RemoteShell({
@@ -18,8 +20,14 @@ export function RemoteShell({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const still = useReduceMotion();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={still ? 'none' : 'slide'}
+      onRequestClose={onClose}
+    >
       {/* Touching outside puts the remote down; TalkBack uses its « Fermer » key instead. */}
       <Pressable
         style={styles.veil}

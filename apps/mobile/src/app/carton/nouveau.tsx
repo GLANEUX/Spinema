@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View, type FlatList, type TextInputInstance } from 'react-native';
+import { StyleSheet, View, type FlatList, type TextInputInstance } from 'react-native';
 import { router } from 'expo-router';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { theme, type FilmSummary } from '@spinema/shared';
@@ -15,6 +15,7 @@ import { createCollection, getCollections, getMyList, messageOf } from '../../li
 import { filmCount } from '../../lib/format';
 import { useFocusLoad } from '../../lib/useFocusLoad';
 import { usePicked } from '../../lib/usePicked';
+import { Text } from '../../components/Text';
 
 const IDEAS = [
   'Soirée pizza',

@@ -150,6 +150,13 @@ export interface ListedFilm extends ShelfFilm {
   voteAverage: number | null;
 }
 
+/** A film I saw: `addedAt` is when, like in every list. */
+export interface SeenFilm extends ListedFilm {
+  liked: boolean | null;
+  /** The same, for the app V0.1. */
+  seenAt: string;
+}
+
 /** Posters sticking out of a box, at most. */
 export const BOX_PREVIEWS = 4;
 export interface BoxPreview {
@@ -201,6 +208,8 @@ export interface MyFilmIds {
   /** In my « À voir », and not seen yet. */
   toSee: number[];
   seen: number[];
+  /** Among those seen. */
+  liked: number[];
 }
 
 /** The decade labels of « Trouver », newest first; `from` null = everything before `to`. */

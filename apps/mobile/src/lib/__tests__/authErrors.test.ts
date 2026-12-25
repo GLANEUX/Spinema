@@ -2,13 +2,15 @@ import { attempt, authErrorMessage } from '../authErrors';
 
 describe('authErrorMessage', () => {
   it('gives the same answer for every wrong sign-in', () => {
-    for (const code of [
-      'INVALID_EMAIL_OR_PASSWORD',
-      'INVALID_USERNAME_OR_PASSWORD',
-      'INVALID_PASSWORD',
-    ]) {
+    for (const code of ['INVALID_EMAIL_OR_PASSWORD', 'INVALID_USERNAME_OR_PASSWORD']) {
       expect(authErrorMessage({ code, status: 401 })).toBe('E-mail ou mot de passe incorrect.');
     }
+  });
+
+  it('speaks of the current password when it is asked again', () => {
+    expect(authErrorMessage({ code: 'INVALID_PASSWORD', status: 400 })).toBe(
+      'Ce n’est pas ton mot de passe actuel.',
+    );
   });
 
   it('maps the account rules to French', () => {

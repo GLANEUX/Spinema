@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 import { theme } from '@spinema/shared';
 import { useReduceMotion } from '../lib/useReduceMotion';
 import { Icon } from './Icon';
 import { Opinion, QUESTION } from './Opinion';
 import type { IconName } from './icons';
+import { Text } from './Text';
 
 export interface TicketMessage {
   /** Changes for every new message. */

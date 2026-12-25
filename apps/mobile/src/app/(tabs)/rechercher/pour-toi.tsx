@@ -1,4 +1,4 @@
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { router, useIsFocused } from 'expo-router';
 import { theme, type ForYouGroup } from '@spinema/shared';
 import { Empty } from '../../../components/Empty';
@@ -14,6 +14,7 @@ import { SHELF_NAMES } from '../../../lib/shelves';
 import { useFocusLoad } from '../../../lib/useFocusLoad';
 import { useMyFilms } from '../../../lib/useMyFilms';
 import { useReduceMotion } from '../../../lib/useReduceMotion';
+import { Text } from '../../../components/Text';
 
 const openFilm = (tmdbId: number) => router.push(`/film/${tmdbId}`);
 const back = () => router.dismissTo('/rechercher');

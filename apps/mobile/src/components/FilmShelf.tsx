@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { theme, type FilmSummary } from '@spinema/shared';
-import type { Tag } from '../lib/sort';
+import type { Mark, Tag } from '../lib/sort';
 import { useLargeText } from '../lib/useLargeText';
 import { useReduceMotion } from '../lib/useReduceMotion';
 import { Board } from './Board';
@@ -35,6 +35,7 @@ export function FilmShelf<T extends FilmSummary>({
   films,
   lying = false,
   tagOf,
+  markOf,
   moving = true,
   onOpen,
   refreshing,
@@ -47,6 +48,8 @@ export function FilmShelf<T extends FilmSummary>({
   lying?: boolean;
   /** What the current sort shows on each film. */
   tagOf?: (film: T) => Tag | null;
+  /** What I said of it. */
+  markOf?: (film: T) => Mark | null;
   /** Titles too long slide: off when the page is behind another one. */
   moving?: boolean;
   /** Stable, or every film is drawn again. */
@@ -84,6 +87,7 @@ export function FilmShelf<T extends FilmSummary>({
                 film={film}
                 large={large}
                 tag={tagOf?.(film)}
+                mark={markOf?.(film)}
                 moving={moving}
                 still={still}
                 onOpen={onOpen}
@@ -99,6 +103,7 @@ export function FilmShelf<T extends FilmSummary>({
                   film={film}
                   width={poster}
                   tag={tagOf?.(film)}
+                  mark={markOf?.(film)}
                   moving={moving}
                   still={still}
                   onOpen={onOpen}

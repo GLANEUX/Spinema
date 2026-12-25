@@ -211,6 +211,26 @@ export function createTemplates(publicUrl: string): MailTemplates {
       return { subject, text, html };
     },
 
+    passwordChangedEmail({ username }) {
+      const subject = 'Ton mot de passe a changé';
+      const lines = [
+        'Le mot de passe de ton compte Spinema vient de changer.',
+        'Par sécurité, tes autres appareils ont été déconnectés.',
+      ];
+      const notYou =
+        'Ce n’est pas toi ? Choisis vite un nouveau mot de passe : dans l’app, sur l’écran de connexion, touche « Mot de passe oublié ? ».';
+      const text = [`Salut ${username},`, '', ...lines, '', notYou].join('\n');
+      const html = layout(subject, {
+        preview: 'C’est bien toi ? Alors tu n’as rien à faire.',
+        greeting: `Salut ${escapeHtml(username)} !`,
+        paragraphs: lines,
+        note: notYou,
+        reason:
+          'Tu reçois cet e-mail parce que tu as un compte Spinema, et que son mot de passe vient de changer.',
+      });
+      return { subject, text, html };
+    },
+
     accountDeletedEmail({ username }) {
       const subject = 'Ton compte Spinema est supprimé';
       const lines = [

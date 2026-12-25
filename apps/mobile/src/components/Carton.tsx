@@ -1,9 +1,10 @@
 import { memo } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { theme, tmdbImage, type BoxPreview } from '@spinema/shared';
 import { filmCount } from '../lib/format';
 import { Icon } from './Icon';
 import { labelColor } from './Poster';
+import { Text } from './Text';
 
 /** Films dropped in by hand never stand quite straight. */
 const TILT = ['-3deg', '1.5deg', '-1deg', '3deg'] as const;

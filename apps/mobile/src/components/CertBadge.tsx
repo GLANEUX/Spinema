@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { theme, type Certification } from '@spinema/shared';
+import { Text } from './Text';
 
 /** Colours of the visa stickers, each with an ink that reads on it (4.5:1 at least). */
 const COLOR: Record<Certification, { face: string; ink: string }> = {

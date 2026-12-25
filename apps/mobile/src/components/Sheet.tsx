@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@spinema/shared';
+import { useReduceMotion } from '../lib/useReduceMotion';
 import { Icon } from './Icon';
+import { Text } from './Text';
 
 /** A sheet coming up over the page: its title, then what it asks. */
 export function Sheet({
@@ -21,8 +23,14 @@ export function Sheet({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const still = useReduceMotion();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={still ? 'none' : 'slide'}
+      onRequestClose={onClose}
+    >
       <Pressable
         style={styles.veil}
         onPress={onClose}

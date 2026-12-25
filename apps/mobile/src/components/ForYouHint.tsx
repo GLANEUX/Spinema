@@ -1,7 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { theme } from '@spinema/shared';
 import { useLargeText } from '../lib/useLargeText';
 import { Bobine } from './Bobine';
+import { Text } from './Text';
 
 const NUMBERS = ['', 'un film', 'deux films', 'trois films'];
 /** What « Pour toi » is waiting for. */

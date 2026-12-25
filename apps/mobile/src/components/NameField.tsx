@@ -1,7 +1,9 @@
 import { forwardRef } from 'react';
-import { StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { theme } from '@spinema/shared';
+import { useComfort } from '../lib/comfort';
 import { COLLECTION_NAME_MAX } from '../lib/films';
+import { inPrint, Text } from './Text';
 
 /** The name of a box, written on its label. */
 export const NameField = forwardRef<
@@ -13,6 +15,7 @@ export const NameField = forwardRef<
     autoFocus?: boolean;
   }
 >(function NameField({ value, onChange, onSubmit, autoFocus }, ref) {
+  const plain = useComfort('plain');
   return (
     <View style={styles.field}>
       <Text style={styles.label}>Son nom</Text>
@@ -29,7 +32,7 @@ export const NameField = forwardRef<
         autoCorrect={false}
         autoComplete="off"
         returnKeyType="done"
-        style={styles.input}
+        style={plain ? inPrint(styles.input) : styles.input}
       />
     </View>
   );

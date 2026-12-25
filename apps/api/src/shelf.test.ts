@@ -7,7 +7,7 @@ import {
   type AutoBox,
   type CollectionSummary,
   type ListedFilm,
-  type ShelfFilm,
+  type SeenFilm,
 } from '@spinema/shared';
 import { createAuth } from './auth';
 import { MAX_LISTED_FILMS } from './films';
@@ -135,6 +135,7 @@ beforeAll(async () => {
       verificationEmail: () => ({ subject: '', text: '', html: '' }),
       existingAccountEmail: () => ({ subject: '', text: '', html: '' }),
       resetPasswordEmail: () => ({ subject: '', text: '', html: '' }),
+      passwordChangedEmail: () => ({ subject: '', text: '', html: '' }),
       accountDeletedEmail: () => ({ subject: '', text: '', html: '' }),
     },
     rateLimit: false,
@@ -209,12 +210,15 @@ describe('seen films', () => {
     // A film not in « À voir » can be seen too.
     expect((await call('PUT', '/me/vus/4', me)).statusCode).toBe(200);
 
-    const list = (await call('GET', '/me/vus', me)).json<{
-      films: (ShelfFilm & { seenAt: string })[];
-    }>();
+    await call('PUT', '/me/vus/4', me, { liked: true });
+    const list = (await call('GET', '/me/vus', me)).json<{ films: SeenFilm[] }>();
     expect(list.films.map((f) => f.tmdbId).sort()).toEqual([1, 4]);
-    expect(list.films[0]?.seen).toBe(true);
-    expect(Date.parse(list.films[0]?.seenAt ?? '')).not.toBeNaN();
+    const [last, first] = list.films as [SeenFilm, SeenFilm];
+    // With what they are sorted by, and what I said of them.
+    expect([last.tmdbId, last.liked, first.liked]).toEqual([4, true, null]);
+    expect(first).toMatchObject({ seen: true, runtime: 95, voteAverage: null });
+    expect(Date.parse(last.addedAt)).not.toBeNaN();
+    expect(last.seenAt).toBe(last.addedAt);
 
     const page = (await call('GET', '/films/1', me)).json();
     expect(page).toMatchObject({ seen: true, inMyList: true, collectionIds: [] });

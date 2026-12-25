@@ -3,25 +3,6 @@ import { CRITERIA, type Criterion } from '@spinema/shared';
 import { parseSettings, type Source } from './machine';
 import { SORT_KEYS, type Sort, type SortKey } from './sort';
 
-const SOUND_KEY = 'spinema_sound';
-
-/** Machine sound effects: on by default (PLAN.md §10), remembered on the phone. */
-export async function loadSound(): Promise<boolean> {
-  try {
-    return (await SecureStore.getItemAsync(SOUND_KEY)) !== 'off';
-  } catch {
-    return true;
-  }
-}
-
-export async function saveSound(on: boolean): Promise<void> {
-  try {
-    await SecureStore.setItemAsync(SOUND_KEY, on ? 'on' : 'off');
-  } catch {
-    // Not critical: the setting simply won't survive a restart.
-  }
-}
-
 const MACHINE_KEY = 'spinema_machine';
 
 /** The remote's settings, remembered on the phone between draws. */
@@ -61,8 +42,12 @@ export function takeAsked(): boolean {
   return was;
 }
 
-/** The lists that remember how they are shown: « À voir », and all the boxes together. */
-const LIST_KEYS = { 'a-voir': 'spinema_a_voir', cartons: 'spinema_cartons' } as const;
+/** The lists that remember how they are shown: « À voir », « Déjà vus », and all the boxes. */
+const LIST_KEYS = {
+  'a-voir': 'spinema_a_voir',
+  vus: 'spinema_vus',
+  cartons: 'spinema_cartons',
+} as const;
 export type ListName = keyof typeof LIST_KEYS;
 
 /** How a list is shown: posters or lying boxes, and in which order. */

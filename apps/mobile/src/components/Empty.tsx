@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { theme } from '@spinema/shared';
 import { Bobine, type Mood } from './Bobine';
+import { Text } from './Text';
 
 /** A page with nothing on it yet: Bobine says what will come here, and how to start. */
 export function Empty({

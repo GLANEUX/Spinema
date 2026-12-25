@@ -1,9 +1,11 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { theme, type FilmSummary } from '@spinema/shared';
-import type { Tag } from '../lib/sort';
+import type { Mark, Tag } from '../lib/sort';
 import { GlideLine } from './Glide';
+import { Icon } from './Icon';
 import { labelColor, MiniPoster, spokenFilm } from './Poster';
+import { Text } from './Text';
 
 /** Boxes piled by hand are never quite straight. */
 const LEFT = [4, 0, 8, 2];
@@ -13,6 +15,7 @@ const RIGHT = [0, 6, 2, 9];
 export const LyingBox = memo(function LyingBox({
   film,
   tag,
+  mark,
   moving = false,
   still = false,
   large = false,
@@ -20,6 +23,7 @@ export const LyingBox = memo(function LyingBox({
 }: {
   film: FilmSummary;
   tag?: Tag | null;
+  mark?: Mark | null;
   /** A title too long slides, or is cut short with the phone's animations turned off. */
   moving?: boolean;
   still?: boolean;
@@ -30,7 +34,7 @@ export const LyingBox = memo(function LyingBox({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={spokenFilm(film, tag)}
+      accessibilityLabel={spokenFilm(film, mark, tag)}
       accessibilityHint="Ouvre sa fiche"
       onPress={() => onOpen(film.tmdbId)}
       style={({ pressed }) => [
@@ -53,6 +57,7 @@ export const LyingBox = memo(function LyingBox({
           )}
           {tag ? <Text style={styles.tag}>{tag.text}</Text> : null}
         </View>
+        {mark ? <Icon name={mark.icon} size={22} color={theme.colors.feutre} /> : null}
       </View>
     </Pressable>
   );

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { theme } from '@spinema/shared';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
+import { Text } from './Text';
 
 type Tone = 'big' | 'dark' | 'red' | 'green';
 

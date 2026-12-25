@@ -1,7 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@spinema/shared';
 import { variantLabel } from '../lib/variant';
+import { Text } from './Text';
 
 /**
  * Diagonal band in the top right corner on non-production builds (like Flutter's debug banner),

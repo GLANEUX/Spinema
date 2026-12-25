@@ -26,7 +26,7 @@ import {
   type MachineSettings,
   type Source,
 } from './machine';
-import { loadMachineSettings, loadSound, saveMachineSettings, takeAsked } from './settings';
+import { loadMachineSettings, saveMachineSettings, takeAsked } from './settings';
 import { buzz, play } from './sound';
 import { NOTED, useFilmKeys } from './useFilmKeys';
 import { useFocusLoad } from './useFocusLoad';
@@ -55,7 +55,6 @@ async function getRoom(signal?: AbortSignal) {
 export function useMachine(open: boolean) {
   const { data, setData, error: loadError, refreshing, refresh } = useFocusLoad(getRoom);
   const [saved, setSaved] = useState<MachineSettings>(DEFAULT_SETTINGS);
-  const [soundOn, setSoundOn] = useState(true);
   const [reel, setReel] = useState<ReelSpin | null>(null);
   /** « Piocher autre chose »: tonight's film stays, the machine shows. */
   const [choosing, setChoosing] = useState(false);
@@ -67,15 +66,14 @@ export function useMachine(open: boolean) {
   const focused = useIsFocused();
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  // Again each time the tab comes back: the sound is set in « Moi », and « Piocher dans ce
-  // carton » changes where the machine draws from.
+  // Again each time the tab comes back: « Piocher dans ce carton » changes where the machine
+  // draws from.
   useFocusEffect(
     useCallback(() => {
       if (takeAsked()) {
         setChoosing(true);
         show(null);
       }
-      void loadSound().then(setSoundOn);
       void loadMachineSettings().then((raw) => setSaved(parseSettings(raw)));
     }, [show]),
   );
@@ -167,7 +165,7 @@ export function useMachine(open: boolean) {
     if (!reel) return;
     const film = reel.films[reel.winnerIndex] as MachineFilm;
     if (focused) {
-      play('clunk', soundOn);
+      play('clunk');
       buzz('stop');
       AccessibilityInfo.announceForAccessibility(`${film.title} est sorti de la machine.`);
     }
@@ -234,7 +232,7 @@ export function useMachine(open: boolean) {
       setShowing(showing);
       setChoosing(false);
       putAway();
-      play('fanfare', soundOn);
+      play('fanfare');
       buzz('success');
       if (nowShowing && nowShowing.film.tmdbId !== winner.tmdbId)
         tell({
@@ -315,7 +313,7 @@ export function useMachine(open: boolean) {
     busy,
     still,
     tick: () => {
-      if (focused) play('tick', soundOn);
+      if (focused) play('tick');
     },
     pull,
     stopped,

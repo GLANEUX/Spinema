@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { theme } from '@spinema/shared';
+import { Text } from './Text';
 
 /** A lit sign of the video club, hung over its shelf; `page` for the title of an open shelf. */
 export function Sign({ children, page = false }: { children: string; page?: boolean }) {

@@ -1,5 +1,5 @@
 import type { ListedFilm } from '@spinema/shared';
-import { sortFilms, SORT_KEYS, tagOf, type SortKey } from '../sort';
+import { markOf, SEEN_SORTS, sortFilms, SORT_KEYS, tagOf, type SortKey } from '../sort';
 
 const film = (tmdbId: number, title: string, extra: Partial<ListedFilm> = {}): ListedFilm => ({
   tmdbId,
@@ -72,5 +72,15 @@ describe('the remote’s sorts', () => {
     expect(tagOf(films[2]!, { key: 'titre', reversed: false })?.text).toBe('E');
     for (const key of ['duree', 'note', 'annee'] as const)
       expect(tagOf(films[2]!, { key, reversed: false })).toBeNull();
+  });
+
+  it('speaks of the day a film was seen in « Déjà vus », and of what I said of it', () => {
+    const now = new Date('2026-12-24T12:00:00.000Z');
+    const tag = tagOf(films[1]!, { key: 'ajout', reversed: false }, now, SEEN_SORTS);
+    expect(tag?.spoken).toBe('vu il y a 4 jours');
+    expect(SEEN_SORTS.ajout.label).toBe('Vu le');
+    expect(markOf({ liked: true })).toEqual({ icon: 'aime', spoken: 'tu as aimé' });
+    expect(markOf({ liked: false })).toEqual({ icon: 'pasaime', spoken: 'pas pour toi' });
+    expect(markOf({ liked: null })).toBeNull();
   });
 });

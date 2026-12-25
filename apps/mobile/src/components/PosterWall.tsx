@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { theme } from '@spinema/shared';
 import type { FilmPages } from '../lib/useFilmPages';
 import type { MyFilms } from '../lib/useMyFilms';
@@ -7,6 +7,7 @@ import { useReduceMotion } from '../lib/useReduceMotion';
 import { GAP, SIDE, inRows, usePosterGrid } from './FilmShelf';
 import { Key } from './Key';
 import { ShopPoster } from './ShopPoster';
+import { Text } from './Text';
 
 /** Every film of a shelf, three by three, for as long as one scrolls. */
 export function PosterWall({

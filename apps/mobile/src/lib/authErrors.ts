@@ -8,7 +8,8 @@ const MESSAGES: Record<string, string> = {
   // Sign-in: the same answer whatever went wrong, so nobody can test which accounts exist.
   INVALID_EMAIL_OR_PASSWORD: WRONG_CREDENTIALS,
   INVALID_USERNAME_OR_PASSWORD: WRONG_CREDENTIALS,
-  INVALID_PASSWORD: WRONG_CREDENTIALS,
+  // Asked again to change or delete an account that is already open.
+  INVALID_PASSWORD: 'Ce n’est pas ton mot de passe actuel.',
   EMAIL_NOT_VERIFIED: "Confirme d'abord ton adresse e-mail : le lien est dans ta boîte mail.",
   AGE_TOO_YOUNG: 'Il faut avoir au moins 15 ans pour créer un compte.',
   PASSWORD_COMPROMISED: 'Ce mot de passe a déjà fuité sur internet : choisis-en un autre.',

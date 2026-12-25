@@ -97,8 +97,8 @@ describe('films client', () => {
     expect(await getForYou()).toEqual({ missing: 0, groups });
     fetchMock.mockResolvedValueOnce(answer(200, { films: [{ tmdbId: 72 }] }));
     expect(await getCloseFilms(1)).toEqual([{ tmdbId: 72 }]);
-    fetchMock.mockResolvedValueOnce(answer(200, { toSee: [1], seen: [] }));
-    expect(await getMyFilms()).toEqual({ toSee: [1], seen: [] });
+    fetchMock.mockResolvedValueOnce(answer(200, { toSee: [1], seen: [], liked: [] }));
+    expect(await getMyFilms()).toEqual({ toSee: [1], seen: [], liked: [] });
     fetchMock.mockResolvedValueOnce(answer(200, { missing: 1, films: [] }));
     expect(await getSurprise('list=pour-toi')).toEqual({ missing: 1, films: [] });
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([

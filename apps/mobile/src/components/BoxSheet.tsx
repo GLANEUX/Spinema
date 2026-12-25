@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { theme, type CollectionSummary } from '@spinema/shared';
 import { BoxRow } from './BoxRow';
 import { CartonForm } from './CartonForm';
@@ -7,6 +7,7 @@ import { Icon } from './Icon';
 import { Key } from './Key';
 import { Note } from './Memo';
 import { Sheet, SheetText } from './Sheet';
+import { Text } from './Text';
 
 /**
  * « Dans quel carton ? », over the film's page: each touch files the film or takes it out at

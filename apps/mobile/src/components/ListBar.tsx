@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { theme } from '@spinema/shared';
 import type { ListSettings } from '../lib/settings';
-import { SORTS } from '../lib/sort';
+import { SORTS, type Sorts } from '../lib/sort';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
+import { Text } from './Text';
 
 export const REMOTE_HINT = 'Sort la télécommande';
 
@@ -11,19 +12,21 @@ export const REMOTE_HINT = 'Sort la télécommande';
 export function ListBar({
   count,
   settings,
+  sorts = SORTS,
   onChange,
   onSort,
   paper = false,
 }: {
   count: string;
   settings: ListSettings;
+  sorts?: Sorts;
   onChange: (patch: Partial<ListSettings>) => void;
   onSort: () => void;
   /** Inside a cream box: ink rather than cream, and a mustard key. */
   paper?: boolean;
 }) {
   const { view, sort } = settings;
-  const way = sort ? SORTS[sort.key] : null;
+  const way = sort ? sorts[sort.key] : null;
   return (
     <View style={styles.bar}>
       <Text style={[styles.count, paper && styles.ink]}>{count}</Text>

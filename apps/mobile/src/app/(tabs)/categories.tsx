@@ -1,12 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { CRITERION_LABELS, theme, type BoxPreview, type Criterion } from '@spinema/shared';
 import { Carton } from '../../components/Carton';
@@ -26,6 +19,7 @@ import {
 } from '../../lib/settings';
 import { useFocusLoad } from '../../lib/useFocusLoad';
 import { useLargeText } from '../../lib/useLargeText';
+import { Text } from '../../components/Text';
 
 /** Why there is no box, when there are films to see. */
 const NOTHING: Partial<Record<Criterion, string>> = {

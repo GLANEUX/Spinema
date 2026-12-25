@@ -14,7 +14,6 @@ import { QUESTION } from '../../components/Opinion';
 import * as films from '../../lib/films';
 import ToSee from '../../app/(tabs)/a-voir';
 import Categories from '../../app/(tabs)/categories';
-import Seen from '../../app/vus';
 import FilmPage from '../../app/film/[id]';
 import OpenBox from '../../app/carton/[id]';
 import FillBox from '../../app/carton/ajouter';
@@ -50,7 +49,6 @@ jest.mock('../../lib/films', () => {
     getMyList: jest.fn(),
     addToMyList: jest.fn(),
     removeFromMyList: jest.fn(),
-    getSeen: jest.fn(),
     markSeen: jest.fn(),
     unmarkSeen: jest.fn(),
     getCollections: jest.fn(),
@@ -72,7 +70,6 @@ const NAMES = [
   'getMyList',
   'addToMyList',
   'removeFromMyList',
-  'getSeen',
   'markSeen',
   'unmarkSeen',
   'getCollections',
@@ -152,9 +149,8 @@ beforeEach(() => {
   // Tickets stay their usual time.
   jest.spyOn(AccessibilityInfo, 'getRecommendedTimeoutMillis').mockImplementation(async (ms) => ms);
   api.getMyList.mockResolvedValue([]);
-  api.getMyFilms.mockResolvedValue({ toSee: [], seen: [] });
+  api.getMyFilms.mockResolvedValue({ toSee: [], seen: [], liked: [] });
   api.getCloseFilms.mockResolvedValue([]);
-  api.getSeen.mockResolvedValue([]);
   api.getCollections.mockResolvedValue([]);
   api.getCategories.mockResolvedValue([]);
 });
@@ -346,7 +342,7 @@ describe('Fiche film', () => {
   it('shows films in the same spirit under the box', async () => {
     api.getFilm.mockResolvedValue(film());
     api.getCloseFilms.mockResolvedValue([summary(5), summary(6)]);
-    api.getMyFilms.mockResolvedValue({ toSee: [6], seen: [] });
+    api.getMyFilms.mockResolvedValue({ toSee: [6], seen: [], liked: [] });
     await render(<FilmPage />);
     expect(await screen.findByRole('header', { name: 'Dans le même esprit' })).toBeTruthy();
     expect(api.getCloseFilms).toHaveBeenCalledWith(1, expect.anything());
@@ -616,31 +612,6 @@ describe('À voir', () => {
     const shelf = screen.getByTestId('shelf');
     await act(() => shelf.props.refreshControl.props.onRefresh());
     expect(await screen.findByText('2 films')).toBeTruthy();
-  });
-});
-
-describe('Déjà vus', () => {
-  it('shows the films I saw, and goes back to « Moi »', async () => {
-    api.getSeen.mockResolvedValue([{ ...summary(2), seen: true, seenAt: '' }]);
-    await render(<Seen />);
-    expect(await screen.findByText('1 film')).toBeTruthy();
-    await press('Film 2, Tous publics');
-    expect(router.push).toHaveBeenCalledWith('/film/2');
-    await press('Retour à Moi');
-    expect(router.back).toHaveBeenCalled();
-    (router.canGoBack as jest.Mock).mockReturnValueOnce(false);
-    await press('Retour à Moi');
-    expect(router.replace).toHaveBeenCalledWith('/moi');
-  });
-
-  it('explains how a film gets there, or why it cannot load', async () => {
-    api.getSeen.mockRejectedValueOnce(new films.FilmsError(films.OFFLINE, 0));
-    await render(<Seen />);
-    expect(await screen.findByText(films.OFFLINE)).toBeTruthy();
-    await press('Réessayer');
-    expect(await screen.findByText('Rien vu pour l’instant')).toBeTruthy();
-    await press('Aller à mes films à voir');
-    expect(router.dismissTo).toHaveBeenCalledWith('/a-voir');
   });
 });
 

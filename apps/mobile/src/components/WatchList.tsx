@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { theme, tmdbImage, type WatchKind, type WatchOffer } from '@spinema/shared';
 import { listOf } from '../lib/format';
 import { useLargeText } from '../lib/useLargeText';
+import { Text } from './Text';
 
 const KINDS: Record<WatchKind, string> = {
   abonnement: 'abonnement',

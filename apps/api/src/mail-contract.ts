@@ -20,5 +20,7 @@ export interface MailTemplates {
   /** Someone signs up with an address that already has an account, confirmed or not. */
   existingAccountEmail(params: { username: string; confirmed: boolean }): MailContent;
   resetPasswordEmail(params: { username: string; url: string }): MailContent;
+  /** After a change or a reset, so that its owner knows if it was someone else. */
+  passwordChangedEmail(params: { username: string }): MailContent;
   accountDeletedEmail(params: { username: string }): MailContent;
 }
