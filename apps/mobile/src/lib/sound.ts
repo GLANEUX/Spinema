@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import clunk from '../../assets/sounds/clunk.wav';
 import fanfare from '../../assets/sounds/fanfare.wav';
 import tick from '../../assets/sounds/tick.wav';
+import { comfort } from './comfort';
 
 // Made for Spinema by scripts/make-machine-sounds.py: a click, a VCR clunk, a short fanfare.
 const SOURCES = { tick, clunk, fanfare } as const;
@@ -27,9 +28,9 @@ function player(name: SoundName): AudioPlayer | undefined {
   }
 }
 
-/** Plays a machine sound from the start, if sound is on. Never throws: sound is a bonus. */
-export function play(name: SoundName, soundOn: boolean) {
-  if (!soundOn) return;
+/** Plays a machine sound from the start, if sounds are on. Never throws: sound is a bonus. */
+export function play(name: SoundName) {
+  if (!comfort('sound')) return;
   const p = player(name);
   if (!p) return;
   try {
@@ -40,8 +41,9 @@ export function play(name: SoundName, soundOn: boolean) {
   }
 }
 
-/** A small bump in the hand: the reel stops, the film is kept. */
+/** A small bump in the hand, if vibrations are on: the reel stops, the film is kept. */
 export function buzz(kind: 'stop' | 'success') {
+  if (!comfort('vibration')) return;
   const done =
     kind === 'stop'
       ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)

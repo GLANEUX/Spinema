@@ -2,7 +2,6 @@ import { forwardRef, useState, type ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
   View,
   type StyleProp,
@@ -12,11 +11,13 @@ import {
 } from 'react-native';
 import { theme } from '@spinema/shared';
 import { Icon } from './Icon';
+import { Text } from './Text';
 
 /**
  * Labelled input written on a memo. The label is a sentence (no small capitals, see the charte).
  * Under the field: the error if there is one, otherwise the hint. A check mark inside the field
- * says it is right; for a password, « Voir » inside the field shows it.
+ * says it is right; for a password, « Voir » inside the field shows it. On the wall, it is
+ * bigger, and that line is said by its colour and its icon too.
  */
 export const Field = forwardRef<
   TextInputInstance,
@@ -29,16 +30,20 @@ export const Field = forwardRef<
     ok?: boolean;
     secret?: boolean;
     containerStyle?: StyleProp<ViewStyle>;
+    on?: 'paper' | 'wall';
   } & Omit<TextInputProps, 'secureTextEntry'>
 >(function Field(
-  { label, error, hint, ok = false, secret = false, containerStyle, ...input },
+  { label, error, hint, ok = false, secret = false, containerStyle, on = 'paper', ...input },
   ref,
 ) {
   const [hidden, setHidden] = useState(true);
-  const showCheck = ok && !error;
+  const wall = on === 'wall';
+  const right = ok && !error;
+  // On the wall, the check mark is under the field.
+  const showCheck = right && !wall;
   return (
     <View style={[styles.field, containerStyle]}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={wall ? styles.wallLabel : styles.label}>{label}</Text>
       <View style={styles.row}>
         <TextInput
           ref={ref}
@@ -52,8 +57,9 @@ export const Field = forwardRef<
             styles.input,
             (secret || showCheck) && styles.withIcon,
             secret && showCheck && styles.withTwoIcons,
-            error ? styles.inputError : null,
-            showCheck ? styles.inputOk : null,
+            wall && styles.wallInput,
+            error ? (wall ? styles.wallError : styles.inputError) : null,
+            right ? (wall ? styles.wallOk : styles.inputOk) : null,
             input.style,
           ]}
         />
@@ -76,7 +82,23 @@ export const Field = forwardRef<
           )}
         </View>
       </View>
-      {error ? (
+      {wall && (error || hint) ? (
+        <View style={styles.wallLine}>
+          {error || right ? (
+            <Icon name={error ? 'alerte' : 'ok'} size={20} color={error ? WALL_ERROR : WALL_OK} />
+          ) : null}
+          <Text
+            style={[
+              styles.wallHint,
+              right && { color: WALL_OK },
+              error ? { color: WALL_ERROR } : null,
+            ]}
+            accessibilityRole={error ? 'alert' : undefined}
+          >
+            {error ?? hint}
+          </Text>
+        </View>
+      ) : error ? (
         <Text style={styles.error} accessibilityRole="alert">
           {error}
         </Text>
@@ -90,6 +112,8 @@ export const Field = forwardRef<
 const c = theme.colors;
 const OK = '#2F5F5C';
 const ERROR = '#9B2C22';
+const WALL_OK = '#BFE3DF';
+const WALL_ERROR = '#FFB9AB';
 const styles = StyleSheet.create({
   field: { gap: 4 },
   label: { fontFamily: theme.fonts.main, fontSize: 20, color: c.feutre },
@@ -109,6 +133,25 @@ const styles = StyleSheet.create({
   withTwoIcons: { paddingRight: 104 },
   inputError: { borderColor: ERROR },
   inputOk: { borderColor: OK },
+  wallLabel: { fontFamily: theme.fonts.texteFort, fontSize: 17, color: c.etiquette },
+  wallInput: {
+    minHeight: 58,
+    borderWidth: 3,
+    borderColor: c.etiquette,
+    borderRadius: 7,
+    backgroundColor: c.papier,
+    fontSize: 19,
+  },
+  wallOk: { borderColor: '#8FC1BD' },
+  wallError: { borderColor: '#FF9C8A' },
+  wallLine: { flexDirection: 'row', gap: 8, paddingTop: 2 },
+  wallHint: {
+    flex: 1,
+    fontFamily: theme.fonts.texte,
+    fontSize: 16,
+    lineHeight: 22,
+    color: '#E6DACB',
+  },
   icons: {
     position: 'absolute',
     right: 0,

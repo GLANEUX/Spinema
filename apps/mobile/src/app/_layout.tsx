@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -14,6 +14,8 @@ import { PermanentMarker_400Regular } from '@expo-google-fonts/permanent-marker'
 import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono';
 import { theme } from '@spinema/shared';
 import { authClient } from '../lib/auth';
+import { loadComfort } from '../lib/comfort';
+import { useReduceMotion } from '../lib/useReduceMotion';
 import { VariantRibbon } from '../components/VariantRibbon';
 
 void SplashScreen.preventAutoHideAsync();
@@ -28,6 +30,11 @@ export default function RootLayout() {
     IBMPlexMono_600SemiBold,
   });
 
+  // Before the first screen, or its handwriting would change under one's eyes.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => void loadComfort().then(() => setSettled(true)), []);
+  const still = useReduceMotion();
+
   // The session comes from expo-secure-store first, then from the API (docs/comptes.md).
   const { data: session, isPending } = authClient.useSession();
   // The session kept on the phone opens the app at once, without waiting for the network: if the
@@ -37,7 +44,7 @@ export default function RootLayout() {
   // the person back to the sign-in screen, losing what they were typing.
   const known = useRef(false);
   if (!isPending || session) known.current = true;
-  const ready = (loaded || Boolean(error)) && known.current;
+  const ready = (loaded || Boolean(error)) && settled && known.current;
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
@@ -45,12 +52,17 @@ export default function RootLayout() {
 
   if (!ready) return null;
   const signedIn = Boolean(session);
+  const up = { animation: still ? 'none' : 'slide_from_bottom' } as const;
 
   return (
     <KeyboardProvider>
       <StatusBar style="light" />
       <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.mur } }}
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.colors.mur },
+          animation: still ? 'none' : 'default',
+        }}
       >
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
@@ -59,14 +71,13 @@ export default function RootLayout() {
             name="film/[id]"
             options={{
               presentation: 'transparentModal',
-              animation: 'fade',
+              animation: still ? 'none' : 'fade',
               contentStyle: { backgroundColor: 'transparent' },
             }}
           />
-          <Stack.Screen name="carton/nouveau" options={{ animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="carton/ajouter" options={{ animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="carton/[id]" options={{ animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="vus" />
+          <Stack.Screen name="carton/nouveau" options={up} />
+          <Stack.Screen name="carton/ajouter" options={up} />
+          <Stack.Screen name="carton/[id]" options={up} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="connexion" />

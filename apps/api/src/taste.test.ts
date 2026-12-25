@@ -144,6 +144,7 @@ beforeAll(async () => {
       verificationEmail: () => ({ subject: '', text: '', html: '' }),
       existingAccountEmail: () => ({ subject: '', text: '', html: '' }),
       resetPasswordEmail: () => ({ subject: '', text: '', html: '' }),
+      passwordChangedEmail: () => ({ subject: '', text: '', html: '' }),
       accountDeletedEmail: () => ({ subject: '', text: '', html: '' }),
     },
     rateLimit: false,
@@ -217,10 +218,13 @@ describe('my films, for the shelves', () => {
     const me = await person();
     for (const id of [1, 2]) await call('PUT', `/me/a-voir/${id}`, me);
     for (const id of [2, 3]) await call('PUT', `/me/vus/${id}`, me);
-    const { toSee, seen } = await get<MyFilmIds>('/me/films', me);
+    await call('PUT', '/me/vus/2', me, { liked: false });
+    await call('PUT', '/me/vus/3', me, { liked: true });
+    const { toSee, seen, liked } = await get<MyFilmIds>('/me/films', me);
     expect(toSee).toEqual([1]);
     expect(seen.sort()).toEqual([2, 3]);
-    expect(await get('/me/films', await person())).toEqual({ toSee: [], seen: [] });
+    expect(liked).toEqual([3]);
+    expect(await get('/me/films', await person())).toEqual({ toSee: [], seen: [], liked: [] });
   });
 });
 

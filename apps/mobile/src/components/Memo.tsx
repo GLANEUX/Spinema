@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { theme } from '@spinema/shared';
+import { Text } from './Text';
 
 /** Paper note pinned to the wall (mockup « Moi »): the support of every form. */
 export function Memo({

@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { theme, type BoxPreview } from '@spinema/shared';
 import { filmCount } from '../lib/format';
 import { Icon } from './Icon';
 import { MiniPoster } from './Poster';
+import { Text } from './Text';
 
 /** A box in a list to choose from: one of them (round tick), or several (square ones). */
 export function BoxRow({

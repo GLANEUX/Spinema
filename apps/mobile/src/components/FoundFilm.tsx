@@ -1,10 +1,11 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { theme, type FilmSummary } from '@spinema/shared';
 import { useLargeText } from '../lib/useLargeText';
 import type { Place } from '../lib/useMyFilms';
 import { Icon } from './Icon';
 import { MiniPoster, spokenFilm } from './Poster';
+import { Text } from './Text';
 
 /** One film of a search: same titles are told apart by their picture and year. */
 export const FoundFilm = memo(function FoundFilm({

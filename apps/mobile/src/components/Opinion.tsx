@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { theme } from '@spinema/shared';
 import { useLargeText } from '../lib/useLargeText';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
+import { Text } from './Text';
 
 export const QUESTION = 'Tu l’as aimé\u00a0?';
 const ANSWERS: readonly { liked: boolean; label: string; icon: IconName }[] = [

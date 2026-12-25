@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { theme } from '@spinema/shared';
 import { useLargeText } from '../lib/useLargeText';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
+import { Text } from './Text';
 
 /** My boxes, or those made by themselves. */
 export const BOX_SIDES = [

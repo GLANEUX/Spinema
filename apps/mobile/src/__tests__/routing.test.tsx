@@ -7,6 +7,7 @@ import { authClient } from '../lib/auth';
 import RootLayout from '../app/_layout';
 import TabsLayout from '../app/(tabs)/_layout';
 import FindLayout from '../app/(tabs)/rechercher/_layout';
+import MeLayout from '../app/(tabs)/moi/_layout';
 
 jest.mock('../lib/auth', () => ({
   scheme: 'spinema-test',
@@ -26,12 +27,15 @@ const routes = {
   '(tabs)/rechercher/index': page('rechercher'),
   '(tabs)/rechercher/[rayon]': page('rayon'),
   '(tabs)/rechercher/pour-toi': page('pour toi'),
-  '(tabs)/moi': page('moi'),
+  '(tabs)/moi/_layout': MeLayout,
+  '(tabs)/moi/index': page('moi'),
+  '(tabs)/moi/vus': page('vus'),
+  '(tabs)/moi/compte': page('compte'),
+  '(tabs)/moi/supprimer': page('supprimer'),
   'film/[id]': page('film'),
   'carton/[id]': page('carton'),
   'carton/nouveau': page('nouveau carton'),
   'carton/ajouter': page('ajouter'),
-  vus: page('vus'),
   reinitialiser: page('reinitialiser'),
   connexion: page('connexion'),
   inscription: page('inscription'),
@@ -56,13 +60,14 @@ describe('navigation guard', () => {
     ['/rechercher/populaires', true, 'rayon'],
     ['/rechercher/pour-toi', true, 'pour toi'],
     ['/rechercher/pour-toi', false, 'connexion'],
-    ['/vus', false, 'connexion'],
+    ['/moi/vus', false, 'connexion'],
     ['/carton/nouveau', false, 'connexion'],
     ['/carton/nouveau', true, 'nouveau carton'],
     ['/carton/ajouter?id=1', false, 'connexion'],
     ['/carton/ajouter?id=1', true, 'ajouter'],
     ['/carton/1', true, 'carton'],
-    ['/vus', true, 'vus'],
+    ['/moi/vus', true, 'vus'],
+    ['/moi/supprimer', false, 'connexion'],
     ['/moi', true, 'moi'],
     ['/film/12', true, 'film'],
     // The reset link works either way.
@@ -125,6 +130,21 @@ describe('an open shelf', () => {
     await act(async () => router.push('/rechercher/pour-toi'));
     await act(async () => router.back());
     expect(screen.getByText('écran rechercher')).toBeTruthy();
+  });
+});
+
+describe('the pages of « Moi »', () => {
+  it('go back one after the other, with « Moi » behind them even from a link', async () => {
+    useSession.mockReturnValue({ data: { user: {} }, isPending: false });
+    await renderRouter(routes, { initialUrl: '/moi' });
+    await act(async () => router.navigate('/moi/compte'));
+    await act(async () => router.navigate('/moi/supprimer'));
+    expect(screen.getByText('écran supprimer')).toBeTruthy();
+    await act(async () => router.dismissTo('/moi/compte'));
+    expect(screen.getByText('écran compte')).toBeTruthy();
+    await act(async () => router.dismissTo('/moi'));
+    expect(screen.getByText('écran moi')).toBeTruthy();
+    expect(screen.queryByText('écran compte')).toBeNull();
   });
 });
 

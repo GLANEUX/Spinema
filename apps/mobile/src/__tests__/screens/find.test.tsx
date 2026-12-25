@@ -80,7 +80,7 @@ beforeEach(() => {
     page({ tendances: [1, 2], populaires: [11, 12], 'mieux-notes': [21, 22] }[list]!, n),
   );
   api.getForYou.mockResolvedValue(forYou);
-  api.getMyFilms.mockResolvedValue({ toSee: [2], seen: [12] });
+  api.getMyFilms.mockResolvedValue({ toSee: [2], seen: [12], liked: [] });
   api.addToMyList.mockResolvedValue({});
   api.removeFromMyList.mockResolvedValue(undefined);
 });
@@ -145,12 +145,12 @@ describe('Le vidéo-club', () => {
   });
 
   it('does not let a late answer undo a « + »', async () => {
-    let answer: (mine: { toSee: number[]; seen: number[] }) => void = () => {};
+    let answer: (mine: { toSee: number[]; seen: number[]; liked: number[] }) => void = () => {};
     api.getMyFilms.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-    api.getMyFilms.mockResolvedValueOnce({ toSee: [1, 2], seen: [] });
+    api.getMyFilms.mockResolvedValueOnce({ toSee: [1, 2], seen: [], liked: [] });
     await open();
     await press('Film 1, à voir');
-    await act(async () => answer({ toSee: [2], seen: [] }));
+    await act(async () => answer({ toSee: [2], seen: [], liked: [] }));
     await wait();
     expect(api.getMyFilms).toHaveBeenCalledTimes(2);
     expect([plus('Film 1'), plus('Film 2')]).toEqual([true, true]);
@@ -158,7 +158,7 @@ describe('Le vidéo-club', () => {
 
   it('explains « Pour toi » at first, and fills it as soon as it can', async () => {
     api.getForYou.mockResolvedValueOnce({ missing: 3, groups: [] });
-    api.getMyFilms.mockResolvedValue({ toSee: [], seen: [] });
+    api.getMyFilms.mockResolvedValue({ toSee: [], seen: [], liked: [] });
     await open();
     expect(
       screen.getByText('Touche le + sur trois films qui te tentent, et je remplis ce rayon.'),

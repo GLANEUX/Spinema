@@ -11,6 +11,7 @@ import type {
   MachineSetup,
   MyFilmIds,
   NowShowing,
+  SeenFilm,
   ShelfFilm,
   SurpriseFilms,
 } from '@spinema/shared';
@@ -180,9 +181,7 @@ export const markSeen = (tmdbId: number, liked?: boolean | null) =>
   });
 
 export const getSeen = async (signal?: AbortSignal) =>
-  remember(
-    (await request<{ films: (ShelfFilm & { seenAt: string })[] }>('/me/vus', { signal })).films,
-  );
+  remember((await request<{ films: SeenFilm[] }>('/me/vus', { signal })).films);
 
 export const unmarkSeen = (tmdbId: number) =>
   request<void>(`/me/vus/${tmdbId}`, { method: 'DELETE' });

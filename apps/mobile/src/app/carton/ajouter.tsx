@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { theme } from '@spinema/shared';
 import { BottomBar } from '../../components/BottomBar';
@@ -12,6 +12,7 @@ import { fillCollection, getCollection, getMyList, messageOf } from '../../lib/f
 import { filmCount } from '../../lib/format';
 import { useFocusLoad } from '../../lib/useFocusLoad';
 import { usePicked } from '../../lib/usePicked';
+import { Text } from '../../components/Text';
 
 /** The films to see that are not in this box yet. */
 async function getRest(id: string, signal?: AbortSignal) {

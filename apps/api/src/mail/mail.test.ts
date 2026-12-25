@@ -23,6 +23,7 @@ describe('templates', () => {
       templates.verificationEmail({ username: 'Lou', url }),
       templates.resetPasswordEmail({ username: 'Lou', url }),
       templates.accountDeletedEmail({ username: 'Lou' }),
+      templates.passwordChangedEmail({ username: 'Lou' }),
       templates.existingAccountEmail({ username: 'Lou', confirmed: true }),
     ]) {
       expect(mail.html).toContain(`background="${wall}"`);
@@ -65,6 +66,13 @@ describe('templates', () => {
     expect(waiting.text).toContain('effacé au bout d’une semaine');
   });
 
+  it('password changed: what to do when it was someone else, and no link to click', () => {
+    const mail = templates.passwordChangedEmail({ username: 'Lou' });
+    expect(mail.subject).toBe('Ton mot de passe a changé');
+    for (const text of [mail.text, mail.html]) expect(text).toContain('Ce n’est pas toi ?');
+    expect(mail.html).not.toContain('<a ');
+  });
+
   it('deletion: no link, mentions the 14-day backups', () => {
     const mail = templates.accountDeletedEmail({ username: 'Lou' });
     expect(mail.subject).toBe('Ton compte Spinema est supprimé');
@@ -77,6 +85,7 @@ describe('templates', () => {
       templates.verificationEmail({ username: 'Lou', url }),
       templates.resetPasswordEmail({ username: 'Lou', url }),
       templates.accountDeletedEmail({ username: 'Lou' }),
+      templates.passwordChangedEmail({ username: 'Lou' }),
       templates.existingAccountEmail({ username: 'Lou', confirmed: true }),
     ]) {
       expect(mail.html).toContain('Tu reçois cet e-mail parce que tu ');
@@ -91,6 +100,7 @@ describe('templates', () => {
       templates.verificationEmail({ username: evil, url }),
       templates.resetPasswordEmail({ username: evil, url }),
       templates.accountDeletedEmail({ username: evil }),
+      templates.passwordChangedEmail({ username: evil }),
       templates.existingAccountEmail({ username: evil, confirmed: false }),
     ]) {
       expect(mail.html).not.toContain('<script>');

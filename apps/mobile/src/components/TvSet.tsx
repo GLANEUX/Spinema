@@ -1,14 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  Animated,
-  Easing,
-  Image,
-  PixelRatio,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Animated, Easing, Image, PixelRatio, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { genreNames, theme, type BoxPreview, type ScreenFilm } from '@spinema/shared';
 import { formatRuntime, listOf } from '../lib/format';
@@ -18,6 +9,7 @@ import { GlideBlock } from './Glide';
 import { Icon } from './Icon';
 import { MiniPoster, labelColor } from './Poster';
 import { LCD_GLASS } from './RemoteShell';
+import { Text } from './Text';
 
 /** Around the screen: the plastic, and what sits under it. */
 const SIDE = 17;

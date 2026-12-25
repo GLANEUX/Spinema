@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { theme } from '@spinema/shared';
 import { useLargeText } from '../lib/useLargeText';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
+import { Text } from './Text';
 
 /** The keys of the remotes and of the machine: black rubber, or the big golden one. */
 

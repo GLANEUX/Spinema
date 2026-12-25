@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { DISCOVER_LISTS, theme } from '@spinema/shared';
 import { Empty } from '../../../components/Empty';
@@ -14,6 +14,7 @@ import { discoverFilms, type Shelf } from '../../../lib/films';
 import { SHELF_NAMES, filterLine } from '../../../lib/shelves';
 import { useFilmPages } from '../../../lib/useFilmPages';
 import { useMyFilms } from '../../../lib/useMyFilms';
+import { Text } from '../../../components/Text';
 
 /** Pause between two presses on the remote before looking: each one is a call to the API. */
 const REMOTE_DELAY = 500;

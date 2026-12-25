@@ -1,7 +1,9 @@
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import { setComfort } from '../comfort';
 import { buzz, play, resetSounds } from '../sound';
 
+jest.mock('expo-secure-store', () => ({ setItemAsync: jest.fn(async () => {}) }));
 const create = createAudioPlayer as jest.Mock;
 
 beforeEach(() => {
@@ -10,14 +12,20 @@ beforeEach(() => {
 });
 
 describe('machine sounds', () => {
-  it('stays silent when sound is off', () => {
-    play('tick', false);
+  it('stays silent and still when « Réglages » says so', async () => {
+    await setComfort('sound', false);
+    await setComfort('vibration', false);
+    play('tick');
+    buzz('stop');
     expect(create).not.toHaveBeenCalled();
+    expect(Haptics.impactAsync).not.toHaveBeenCalled();
+    await setComfort('sound', true);
+    await setComfort('vibration', true);
   });
 
   it('loads each sound once, mixes with other apps, and plays from the start', () => {
-    play('tick', true);
-    play('tick', true);
+    play('tick');
+    play('tick');
     expect(create).toHaveBeenCalledTimes(1);
     expect(setAudioModeAsync).toHaveBeenCalledWith(
       expect.objectContaining({ playsInSilentMode: false }),
@@ -31,14 +39,14 @@ describe('machine sounds', () => {
     create.mockImplementationOnce(() => {
       throw new Error('no audio');
     });
-    expect(() => play('fanfare', true)).not.toThrow();
+    expect(() => play('fanfare')).not.toThrow();
     create.mockReturnValueOnce({
       seekTo: jest.fn(),
       play: () => {
         throw new Error('busy');
       },
     });
-    expect(() => play('clunk', true)).not.toThrow();
+    expect(() => play('clunk')).not.toThrow();
   });
 
   it('buzzes on stop and on success, ignoring phones without vibration', async () => {

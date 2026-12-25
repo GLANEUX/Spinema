@@ -109,6 +109,7 @@ async function server(withTmdb: Tmdb | null = tmdb) {
       verificationEmail: () => ({ subject: '', text: '', html: '' }),
       existingAccountEmail: () => ({ subject: '', text: '', html: '' }),
       resetPasswordEmail: () => ({ subject: '', text: '', html: '' }),
+      passwordChangedEmail: () => ({ subject: '', text: '', html: '' }),
       accountDeletedEmail: () => ({ subject: '', text: '', html: '' }),
     },
     rateLimit: false,

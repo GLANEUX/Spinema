@@ -455,7 +455,7 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
         .from(schema.libraryItem)
         .where(eq(schema.libraryItem.spaceId, user.spaceId)),
       db
-        .select({ tmdbId: schema.watched.tmdbId })
+        .select({ tmdbId: schema.watched.tmdbId, liked: schema.watched.liked })
         .from(schema.watched)
         .where(eq(schema.watched.userId, user.id)),
     ]);
@@ -463,6 +463,7 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
     const body: MyFilmIds = {
       toSee: listed.map((row) => row.tmdbId).filter((id) => !seen.has(id)),
       seen: [...seen],
+      liked: watched.filter((row) => row.liked).map((row) => row.tmdbId),
     };
     return body;
   });

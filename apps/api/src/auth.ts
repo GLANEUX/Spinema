@@ -1,6 +1,6 @@
-import { betterAuth, type BetterAuthOptions } from 'better-auth';
+import { betterAuth, logger, type BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { haveIBeenPwned, username } from 'better-auth/plugins';
 import { expo } from '@better-auth/expo';
 import type { Database } from '@spinema/db';
@@ -14,7 +14,8 @@ import {
   usernameSchema,
 } from '@spinema/shared';
 import type { Env } from './env';
-import type { Mailer, MailTemplates } from './mail-contract';
+import { createKeyedLimiter, LIMITS } from './limits';
+import type { MailContent, Mailer, MailTemplates } from './mail-contract';
 
 /** Deep-link schemes of the app variants (apps/mobile/app.config.ts). */
 export const APP_SCHEMES = [
@@ -57,7 +58,6 @@ export const CLOSED_PATHS = [
   '/update-user',
   '/update-session',
   '/change-email',
-  '/change-password',
   '/verify-password',
   '/sign-in/social',
   '/link-social',
@@ -76,6 +76,17 @@ const badRequest = (code: string, message: string) =>
 export function authOptions({ db, env, mailer, templates, rateLimit = true }: AuthDeps) {
   const nameOf = (user: { name: string; displayUsername?: string | null }) =>
     user.displayUsername ?? user.name;
+  const mayCheckPassword = createKeyedLimiter(LIMITS.passwordChecks);
+  /** Once something is done, a mail server that is down or slow does not make it look undone. */
+  const tell = (user: { email: string }, mail: MailContent) => {
+    mailer.send({ to: user.email, ...mail }).catch((error: { code?: string }) =>
+      // Not its message: a mail server repeats the address in it, and logs hold none.
+      logger.error(`E-mail non envoyé : ${mail.subject} (${error.code ?? 'erreur'})`),
+    );
+  };
+  /** Each time, so that its owner knows if it was someone else. */
+  const passwordChanged = (user: { email: string; name: string }) =>
+    tell(user, templates.passwordChangedEmail({ username: nameOf(user) }));
 
   return {
     appName: 'Spinema',
@@ -92,6 +103,7 @@ export function authOptions({ db, env, mailer, templates, rateLimit = true }: Au
       requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION,
       resetPasswordTokenExpiresIn: 60 * 60,
       revokeSessionsOnPasswordReset: true,
+      onPasswordReset: async ({ user }) => passwordChanged(user),
       // Signing up with a known address gets the same answer as a new one, so that nobody learns who
       // is registered. Only the owner of the mailbox is told. No link that confirms the address: the
       // password of an unconfirmed account may be someone else's.
@@ -132,12 +144,8 @@ export function authOptions({ db, env, mailer, templates, rateLimit = true }: Au
       },
       deleteUser: {
         enabled: true,
-        afterDelete: async (user) => {
-          await mailer.send({
-            to: user.email,
-            ...templates.accountDeletedEmail({ username: nameOf(user) }),
-          });
-        },
+        afterDelete: async (user) =>
+          tell(user, templates.accountDeletedEmail({ username: nameOf(user) })),
       },
     },
     plugins: [
@@ -176,6 +184,21 @@ export function authOptions({ db, env, mailer, templates, rateLimit = true }: Au
             'Entre ton mot de passe pour supprimer ton compte.',
           );
         }
+        if (ctx.path === '/change-password' || ctx.path === '/delete-user') {
+          const session = await getSessionFromCtx(ctx);
+          if (session && !mayCheckPassword(session.user.id, Date.now()))
+            throw new APIError('TOO_MANY_REQUESTS', {
+              code: 'TOO_MANY_PASSWORDS',
+              message: 'Trop d’essais, réessaie dans un moment.',
+            });
+        }
+        // Whoever knew the old password is signed out, whatever the app asks for.
+        if (ctx.path === '/change-password' && ctx.body) ctx.body.revokeOtherSessions = true;
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        // Only a password that did change opens a new session.
+        const user = ctx.path === '/change-password' ? ctx.context.newSession?.user : null;
+        if (user) passwordChanged(user);
       }),
     },
     databaseHooks: {
@@ -217,6 +240,7 @@ export function authOptions({ db, env, mailer, templates, rateLimit = true }: Au
         '/is-username-available': { window: 60, max: 30 },
         '/request-password-reset': { window: 300, max: 3 },
         '/reset-password': { window: 60, max: 5 },
+        '/change-password': { window: 60, max: 3 },
         '/delete-user': { window: 60, max: 3 },
       },
     },

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '@spinema/shared';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 import { Sign } from './Sign';
+import { Text } from './Text';
 
 /** A tab on the video club wall: logo, handwritten page title and its line under it. */
 export function TabScreen({

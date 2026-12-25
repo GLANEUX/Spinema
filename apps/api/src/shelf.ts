@@ -8,6 +8,7 @@ import {
   type AutoBox,
   type CollectionSummary,
   type ListedFilm,
+  type SeenFilm,
   type ShelfFilm,
 } from '@spinema/shared';
 import { fail } from './accounts';
@@ -151,14 +152,22 @@ export async function registerShelf(app: FastifyInstance, context: FilmContext) 
     const user = await member(request, reply);
     if (!user) return reply;
     const rows = await db
-      .select({ movie: summaryColumns, seenAt: schema.watched.watchedAt })
+      .select({
+        movie: summaryColumns,
+        runtime: schema.movie.runtime,
+        voteAverage: schema.movie.voteAverage,
+        seenAt: schema.watched.watchedAt,
+        liked: schema.watched.liked,
+      })
       .from(schema.watched)
       .innerJoin(schema.movie, eq(schema.movie.tmdbId, schema.watched.tmdbId))
       .where(eq(schema.watched.userId, user.id))
       .orderBy(desc(schema.watched.watchedAt));
     return {
-      films: rows.map(({ movie, seenAt }) => ({
+      films: rows.map(({ movie, seenAt, ...rest }): SeenFilm => ({
         ...shelfFilm(movie, true),
+        ...rest,
+        addedAt: seenAt.toISOString(),
         seenAt: seenAt.toISOString(),
       })),
     };

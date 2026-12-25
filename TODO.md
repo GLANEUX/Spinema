@@ -9,8 +9,8 @@ Toutes les pages sont dessinées et choisies. Une PR par étape, l'app marche à
 - [x] Catégories : nouveaux cartons, « Ranger par », page d'un carton (trier, piocher dedans, ajouter plusieurs films, renommer, jeter)
 - [x] Piocher : télé et magnéto, piocher dans la liste, un carton (les automatiques aussi) ou au hasard (« Surprise »)
 - [x] Rechercher et « Pour toi » : vidéo-club et ses quatre rayons, filtres sur la télécommande, « J'ai aimé / Pas pour moi », recommandations (premier rayon, bas de la fiche film, « Surprise »)
-- [ ] Moi : la cassette, déjà vus, réglages, compte
-- [ ] Accueil, visite guidée, aide de Bobine, connexion
+- [x] Moi : la cassette à ton nom, déjà vus (tous ou aimés, triés), réglages (sons, vibrations, écriture simple, moins d'animations), compte et changement de mot de passe
+- [ ] Accueil, visite guidée, aide de Bobine (et sa ligne « Demander à Bobine » dans « Moi »), connexion
 - [ ] Vérification finale : lecteur d'écran, grands textes, vitesse, sur un vrai téléphone
 - [ ] La refonte reprend la variante préprod et remplace la V0.1
 
@@ -54,6 +54,7 @@ Toutes les pages sont dessinées et choisies. Une PR par étape, l'app marche à
 - [x] Réponses aux formulaires Google Play : [docs/google-play.md](docs/google-play.md)
 - [x] Boîte `contact@spinema.fr` créée chez LWS (citée dans les pages légales)
 - [ ] E-mails de l'app : compte Brevo, domaine `spinema.fr` authentifié (SPF fusionné avec LWS, DKIM, DMARC), expéditeur `noreply@spinema.fr` sans boîte, réponses vers `contact@spinema.fr`
+- [ ] Lien vers la politique de confidentialité dans « À propos » (demandé par Google Play), dès que son adresse publique est en ligne
 - [ ] Plus tard : remplir dans la Play Console la politique de confidentialité, la sécurité des données, le public cible et le lien de suppression (réponses dans [docs/google-play.md](docs/google-play.md))
 - [x] Journaux des conteneurs : effacés après 6 mois (`infra/staging/prune-logs.sh`, chaque nuit) et plafonnés à 3 × 10 Mo par service
 

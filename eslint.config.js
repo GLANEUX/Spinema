@@ -24,4 +24,23 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  {
+    // « Écriture simple » (Réglages) only reaches the texts drawn by our own component.
+    files: ['apps/mobile/src/**/*.tsx'],
+    ignores: ['**/__tests__/**', 'apps/mobile/src/components/Text.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'react-native',
+              importNames: ['Text'],
+              message: 'Use components/Text: it follows « Écriture simple ».',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

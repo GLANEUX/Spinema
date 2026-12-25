@@ -1,4 +1,4 @@
-import type { ListedFilm } from '@spinema/shared';
+import type { ListedFilm, SeenFilm } from '@spinema/shared';
 import type { IconName } from '../components/icons';
 import { formatNote, formatRuntime, shortDate, sinceDate } from './format';
 
@@ -36,7 +36,8 @@ const filed = (title: string) => title.trim().replace(ARTICLES, '');
 const firstLetter = (title: string) =>
   (filed(title).normalize('NFD').charAt(0) || '?').toLocaleUpperCase('fr');
 
-export const SORTS: Record<SortKey, Way> = {
+export type Sorts = Record<SortKey, Way>;
+export const SORTS: Sorts = {
   ajout: {
     label: 'Ajout',
     icon: 'nouveau',
@@ -90,8 +91,32 @@ export const SORTS: Record<SortKey, Way> = {
   },
 };
 
+/** « Déjà vus »: a film joins that list the day it is seen. */
+export const SEEN_SORTS: Sorts = {
+  ...SORTS,
+  ajout: {
+    ...SORTS.ajout,
+    label: 'Vu le',
+    icon: 'vu',
+    tag: (f, now) => ({
+      text: shortDate(f.addedAt, now),
+      spoken: `vu ${sinceDate(f.addedAt, now)}`,
+    }),
+  },
+};
+
+/** What I said of a film, in the other corner of its poster. */
+export interface Mark {
+  icon: IconName;
+  spoken: string;
+}
+const LIKED: Mark = { icon: 'aime', spoken: 'tu as aimé' };
+const DISLIKED: Mark = { icon: 'pasaime', spoken: 'pas pour toi' };
+export const markOf = ({ liked }: Pick<SeenFilm, 'liked'>): Mark | null =>
+  liked === null ? null : liked ? LIKED : DISLIKED;
+
 /** The films in the order of the remote; without a sort, the last added first, as the API sends. */
-export function sortFilms(films: ListedFilm[], sort: Sort | null): ListedFilm[] {
+export function sortFilms<T extends ListedFilm>(films: T[], sort: Sort | null): T[] {
   if (!sort) return films;
   const { compare, known } = SORTS[sort.key];
   const way = sort.reversed ? -1 : 1;
@@ -101,8 +126,13 @@ export function sortFilms(films: ListedFilm[], sort: Sort | null): ListedFilm[] 
   ];
 }
 
-export function tagOf(film: ListedFilm, sort: Sort | null, now = new Date()): Tag | null {
+export function tagOf(
+  film: ListedFilm,
+  sort: Sort | null,
+  now = new Date(),
+  sorts = SORTS,
+): Tag | null {
   if (!sort) return null;
-  const { known, tag } = SORTS[sort.key];
+  const { known, tag } = sorts[sort.key];
   return known(film) ? tag(film, now) : null;
 }

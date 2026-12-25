@@ -3,12 +3,12 @@ import {
   Animated,
   Easing,
   StyleSheet,
-  Text,
   View,
   type LayoutChangeEvent,
   type StyleProp,
   type TextStyle,
 } from 'react-native';
+import { Text } from './Text';
 
 /** Slow enough to read along, in dp per second. */
 const SPEED = { line: 45, block: 14 };

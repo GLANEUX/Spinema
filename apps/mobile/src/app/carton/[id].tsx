@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
@@ -30,6 +30,7 @@ import { sortFilms, tagOf } from '../../lib/sort';
 import { useFocusLoad } from '../../lib/useFocusLoad';
 import { useLargeText } from '../../lib/useLargeText';
 import { useListSettings } from '../../lib/useListSettings';
+import { Text } from '../../components/Text';
 
 interface Opened {
   name: string;

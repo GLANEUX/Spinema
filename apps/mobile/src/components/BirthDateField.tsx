@@ -1,9 +1,10 @@
 import { useRef } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { theme } from '@spinema/shared';
 import { Icon } from './Icon';
 import { fromDate, parseBirthInput, toIsoDate, type BirthDate } from '../lib/accountRules';
+import { Text } from './Text';
 
 type Part = keyof BirthDate;
 const ORDER: Part[] = ['day', 'month', 'year'];

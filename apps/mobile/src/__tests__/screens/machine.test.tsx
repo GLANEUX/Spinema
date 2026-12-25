@@ -15,7 +15,6 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('../../lib/auth', () => ({ authClient: { getCookie: jest.fn(async () => '') } }));
 jest.mock('../../lib/settings', () => ({
-  loadSound: jest.fn(async () => true),
   loadMachineSettings: jest.fn(async () => null),
   saveMachineSettings: jest.fn(async () => {}),
   takeAsked: jest.fn(() => false),

@@ -1,4 +1,4 @@
-import { LIMITS } from '../limits';
+import { createKeyedLimiter, LIMITS } from '../limits';
 import type { Mailer } from '../mail-contract';
 
 /**
@@ -9,22 +9,13 @@ import type { Mailer } from '../mail-contract';
 export function limitRecipients(
   mailer: Mailer,
   onRefused: () => void,
-  { max, windowMs }: { max: number; windowMs: number } = LIMITS.mailsPerRecipient,
+  limit: { max: number; windowMs: number } = LIMITS.mailsPerRecipient,
   clock: () => number = Date.now,
 ): Mailer {
-  const sent = new Map<string, number[]>();
+  const maySend = createKeyedLimiter(limit);
   return {
     async send(message) {
-      const now = clock();
-      for (const [address, times] of sent) {
-        const recent = times.filter((time) => now - time < windowMs);
-        if (recent.length > 0) sent.set(address, recent);
-        else sent.delete(address);
-      }
-      const address = message.to.toLowerCase();
-      const times = sent.get(address) ?? [];
-      if (times.length >= max) return onRefused();
-      sent.set(address, [...times, now]);
+      if (!maySend(message.to.toLowerCase(), clock())) return onRefused();
       await mailer.send(message);
     },
   };

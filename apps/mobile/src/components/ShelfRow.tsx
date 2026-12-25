@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { theme, type FilmSummary } from '@spinema/shared';
 import { useLargeText } from '../lib/useLargeText';
 import type { MyFilms } from '../lib/useMyFilms';
@@ -9,6 +9,7 @@ import { Icon } from './Icon';
 import { Key } from './Key';
 import { ShopPoster } from './ShopPoster';
 import { Sign } from './Sign';
+import { Text } from './Text';
 
 /** One shelf of the video club: its lit sign, and films to go through sideways. */
 export function ShelfRow({

@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -31,6 +30,7 @@ import { formatDay, formatNote, formatRuntime, listOf, sinceDate } from '../../l
 import { useFilmPage } from '../../lib/useFilmPage';
 import { useMyFilms } from '../../lib/useMyFilms';
 import { useReduceMotion } from '../../lib/useReduceMotion';
+import { Text } from '../../components/Text';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 /** Over this one: closing it comes back here. */

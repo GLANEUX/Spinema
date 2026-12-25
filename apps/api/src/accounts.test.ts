@@ -28,6 +28,7 @@ const templates: MailTemplates = {
     text: `${username} ${url}`,
     html: url,
   }),
+  passwordChangedEmail: ({ username }) => ({ subject: 'changed', text: username, html: '' }),
   accountDeletedEmail: ({ username }) => ({ subject: 'deleted', text: username, html: username }),
 };
 
@@ -330,6 +331,7 @@ describe('password reset', () => {
       password: newPassword,
     });
     expect(res.statusCode).toBe(200);
+    expect(lastMailTo(user.email).subject).toBe('changed');
   });
 
   it('links back to every variant of the app, and to nothing else', async () => {
@@ -425,6 +427,92 @@ describe('blocks', () => {
     expect((await app.inject({ method: 'GET', url: '/me/blocks' })).statusCode).toBe(401);
     expect((await post(app, '/me/blocks', { username: 'abc' })).statusCode).toBe(401);
     expect((await app.inject({ method: 'DELETE', url: '/me/blocks/abc' })).statusCode).toBe(401);
+  });
+});
+
+describe('password change', () => {
+  const NEXT = 'un tout nouveau mot de passe';
+  const change = (cookie: string | undefined, body: Record<string, unknown> = {}, target = app) =>
+    post(
+      target,
+      '/api/auth/change-password',
+      { currentPassword: PASSWORD, newPassword: NEXT, ...body },
+      cookie,
+    );
+  const signIn = async (email: string, password: string) =>
+    post(app, '/api/auth/sign-in/email', { email, password });
+  const me = async (cookie: string) =>
+    (await app.inject({ method: 'GET', url: '/me', headers: { cookie } })).statusCode;
+
+  it('needs a session and the current password, and a new one long enough', async () => {
+    const user = await signedUpUser();
+    expect((await change(undefined)).statusCode).toBe(401);
+    const wrong = await change(user.cookie, { currentPassword: 'pas du tout le bon' });
+    expect([wrong.statusCode, wrong.json().code]).toEqual([400, 'INVALID_PASSWORD']);
+    expect((await change(user.cookie, { currentPassword: undefined })).statusCode).toBe(400);
+    const short = await change(user.cookie, { newPassword: 'court' });
+    expect(short.json()).toMatchObject({ code: 'PASSWORD_TOO_SHORT' });
+    expect((await signIn(user.email, PASSWORD)).statusCode).toBe(200);
+    expect(mails.filter((m) => m.to === user.email && m.subject === 'changed')).toEqual([]);
+  });
+
+  it('signs out the other phones, even when asked not to, and tells by e-mail', async () => {
+    const user = await signedUpUser();
+    const other = cookieOf(await signIn(user.email, PASSWORD));
+    expect(await me(other)).toBe(200);
+    const res = await change(user.cookie, { revokeOtherSessions: false });
+    expect(res.statusCode).toBe(200);
+    // This phone goes on with a session of its own.
+    expect([await me(cookieOf(res)), await me(user.cookie), await me(other)]).toEqual([
+      200, 401, 401,
+    ]);
+    expect(lastMailTo(user.email).subject).toBe('changed');
+    expect((await signIn(user.email, PASSWORD)).statusCode).toBe(401);
+    expect((await signIn(user.email, NEXT)).statusCode).toBe(200);
+  });
+
+  it('does not let a stolen session guess the password, from any address', async () => {
+    const user = await signedUpUser();
+    const guess = (i: number, url: string, body: Record<string, unknown>) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/auth/${url}`,
+        payload: body,
+        remoteAddress: `10.9.0.${i}`,
+        headers: { cookie: user.cookie, 'expo-origin': 'spinema://' },
+      });
+    const codes: number[] = [];
+    for (let i = 1; i <= 6; i += 1) {
+      const tried = `essai numéro ${i}`;
+      // The deletion of the account counts with it.
+      const res = await (i % 2
+        ? guess(i, 'change-password', { currentPassword: tried, newPassword: NEXT })
+        : guess(i, 'delete-user', { password: tried }));
+      codes.push(res.statusCode);
+    }
+    expect(codes).toEqual([400, 400, 400, 400, 400, 429]);
+    // Even the right one waits, and nobody else does.
+    const right = await change(user.cookie);
+    expect(right.json()).toMatchObject({ code: 'TOO_MANY_PASSWORDS' });
+    expect((await change((await signedUpUser()).cookie)).statusCode).toBe(200);
+  });
+
+  it('is limited by address too', async () => {
+    const target = await server({ rateLimit: true });
+    const codes: number[] = [];
+    for (let i = 0; i < 4; i += 1) codes.push((await change(undefined, {}, target)).statusCode);
+    await target.close();
+    expect(codes).toEqual([401, 401, 401, 429]);
+  });
+
+  it('is done even when the mail server is down', async () => {
+    const user = await signedUpUser();
+    const target = await server({ mailer: { send: () => Promise.reject(new Error('down')) } });
+    expect((await change(user.cookie, {}, target)).statusCode).toBe(200);
+    const cookie = cookieOf(await signIn(user.email, NEXT));
+    const gone = await post(target, '/api/auth/delete-user', { password: NEXT }, cookie);
+    expect(gone.statusCode).toBe(200);
+    await target.close();
   });
 });
 

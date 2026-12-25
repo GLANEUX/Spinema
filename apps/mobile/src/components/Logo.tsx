@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { theme } from '@spinema/shared';
+import { Text } from './Text';
 
 const STRIPES = [
   theme.colors.rouge,

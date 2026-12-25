@@ -1,6 +1,7 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { theme } from '@spinema/shared';
 import { useLargeText } from '../lib/useLargeText';
+import { Text } from './Text';
 
 /** A line of short choices, sliding sideways; with large text, one under the other. */
 export function Chips<K extends string>({

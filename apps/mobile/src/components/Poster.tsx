@@ -1,10 +1,11 @@
 import { memo, useState } from 'react';
-import { Image, PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, PixelRatio, Pressable, StyleSheet, View } from 'react-native';
 import { theme, tmdbImage, type FilmSummary } from '@spinema/shared';
-import type { Tag } from '../lib/sort';
+import type { Mark, Tag } from '../lib/sort';
 import { certificationLabel } from './CertBadge';
 import { GlideBlock } from './Glide';
 import { Icon } from './Icon';
+import { Text } from './Text';
 
 /** Label colour of a film, always the same for the same film. */
 export const labelColor = (tmdbId: number) =>
@@ -96,6 +97,7 @@ export const Poster = memo(function Poster({
   film,
   width,
   tag,
+  mark,
   moving,
   still,
   onOpen,
@@ -103,6 +105,7 @@ export const Poster = memo(function Poster({
   film: FilmSummary;
   width: number;
   tag?: Tag | null;
+  mark?: Mark | null;
   moving?: boolean;
   still?: boolean;
   onOpen: (tmdbId: number) => void;
@@ -110,12 +113,18 @@ export const Poster = memo(function Poster({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={spokenFilm(film, tag)}
+      accessibilityLabel={spokenFilm(film, mark, tag)}
       accessibilityHint="Ouvre sa fiche"
       onPress={() => onOpen(film.tmdbId)}
       style={({ pressed }) => [styles.case, { width, height: width * 1.5 }, pressed && styles.up]}
     >
       <PosterArt film={film} moving={moving} still={still} />
+      {mark ? (
+        // Side by side, they would not fit on the narrowest poster.
+        <View style={[styles.mark, tag ? styles.under : styles.over]}>
+          <Icon name={mark.icon} size={22} color={theme.colors.feutre} />
+        </View>
+      ) : null}
       {tag ? (
         <View style={styles.tag}>
           {tag.icon ? <Icon name={tag.icon} size={15} color={theme.colors.feutre} /> : null}
@@ -127,8 +136,10 @@ export const Poster = memo(function Poster({
 });
 
 /** A film in a list, as TalkBack says it. */
-export const spokenFilm = (film: FilmSummary, tag?: Tag | null) =>
-  [film.title, tag?.spoken, certificationLabel(film.certification)].filter(Boolean).join(', ');
+export const spokenFilm = (film: FilmSummary, ...said: (Mark | Tag | null | undefined)[]) =>
+  [film.title, ...said.map((s) => s?.spoken), certificationLabel(film.certification)]
+    .filter(Boolean)
+    .join(', ');
 
 const TITLE_LINE = 16;
 const styles = StyleSheet.create({
@@ -155,6 +166,18 @@ const styles = StyleSheet.create({
     backgroundColor: '#3A2F28',
   },
   up: { transform: [{ translateY: -5 }] },
+  mark: {
+    position: 'absolute',
+    right: 0,
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.etiquette,
+    boxShadow: '-2px 2px 4px rgba(0, 0, 0, 0.45)',
+  },
+  over: { top: 0, borderBottomLeftRadius: 12 },
+  under: { bottom: 0, borderTopLeftRadius: 12 },
   tag: {
     position: 'absolute',
     top: 0,
