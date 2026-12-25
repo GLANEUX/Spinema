@@ -74,6 +74,7 @@ export const movieSchema = z.object({
       crew: z.array(z.object({ ...person, job: z.string() })).default([]),
     })
     .default({ cast: [], crew: [] }),
+  recommendations: z.object({ results: z.array(z.object({ id: z.number() })) }).optional(),
   // Only France is kept: the app speaks to people there.
   'watch/providers': z
     .object({ results: z.object({ FR: countryOffers.optional() }).default({}) })
@@ -197,7 +198,7 @@ export function createTmdb({
     async movie(id) {
       const body = await get(`/movie/${id}`, {
         language: 'fr-FR',
-        append_to_response: 'release_dates,videos,credits,watch/providers',
+        append_to_response: 'release_dates,videos,credits,watch/providers,recommendations',
         include_video_language: 'fr,en,null',
       });
       return body === null ? null : parse(movieSchema, body);

@@ -195,6 +195,8 @@ export const movie = pgTable('movie', {
       kinds: ('abonnement' | 'gratuit' | 'pub' | 'location' | 'achat')[];
     }[]
   >(),
+  /** Films TMDB recommends after this one, the closest first; null = TMDB did not say. */
+  recommended: integer('recommended').array(),
   refreshedAt: timestamp('refreshed_at').notNull(),
 });
 
@@ -245,6 +247,8 @@ export const watched = pgTable(
       .notNull()
       .references(() => movie.tmdbId),
     watchedAt: timestamp('watched_at').defaultNow().notNull(),
+    /** « J'ai aimé » or « Pas pour moi »; null = not said. « Pour toi » learns from it. */
+    liked: boolean('liked'),
     /** 'app' for now; Letterboxd later (PLAN.md §3). */
     source: text('source').notNull().default('app'),
   },

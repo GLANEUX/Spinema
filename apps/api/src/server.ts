@@ -9,6 +9,7 @@ import { registerAccounts, type AccountsDeps } from './accounts';
 import { createFilmContext, registerFilms } from './films';
 import { registerMachine } from './machine';
 import { registerShelf } from './shelf';
+import { createTaste, registerTaste } from './taste';
 import { WALL_PATH, WALL_PNG } from './mail/templates';
 import { LIMITS, createMessageLimiter } from './limits';
 import { requestForLog } from './log';
@@ -106,7 +107,9 @@ export async function buildServer({ env, pingDb, accounts, tmdb }: ServerDeps) {
     const filmContext = createFilmContext({ ...accounts, tmdb: filmTmdb });
     await registerFilms(app, filmContext, filmTmdb);
     await registerShelf(app, filmContext);
-    await registerMachine(app, filmContext, filmTmdb);
+    const taste = createTaste(filmContext);
+    await registerTaste(app, filmContext, taste);
+    await registerMachine(app, filmContext, filmTmdb, taste);
   }
 
   // Real-time channel for live draws (PLAN.md §6). Rooms and events arrive in step 8.

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MIN_POOL_SIZE } from '@spinema/shared';
 import { BoxPicker } from '../../components/BoxPicker';
 import { BoxSheet } from '../../components/BoxSheet';
-import { DrawRemote, LIST_LABELS } from '../../components/DrawRemote';
+import { DrawRemote } from '../../components/DrawRemote';
 import { REMOTE_HINT } from '../../components/ListBar';
 import { Note } from '../../components/Memo';
 import { GoldKey, RubberKey, RubberKeys } from '../../components/Rubber';
@@ -15,6 +15,7 @@ import { TvReel, WaitingFilms } from '../../components/TvReel';
 import { TV_REST, TvBobine, TvPicture, TvSet, screenWidth } from '../../components/TvSet';
 import { filmCount } from '../../lib/format';
 import { filterCount } from '../../lib/machine';
+import { SHELF_NAMES } from '../../lib/shelves';
 import { useLargeText } from '../../lib/useLargeText';
 import { useMachine, type Stage } from '../../lib/useMachine';
 
@@ -25,6 +26,7 @@ const TITLES: Record<Stage, string> = {
   tonight: 'Ce soir, c’est…',
 };
 const ELSEWHERE = {
+  'pour-toi': 'Hors de ta liste, choisis pour toi',
   tendances: 'Hors de ta liste, dans les tendances',
   populaires: 'Hors de ta liste, parmi les populaires',
   'mieux-notes': 'Hors de ta liste, parmi les mieux notés',
@@ -45,8 +47,11 @@ export default function Machine() {
   const large = useLargeText();
 
   const { stage, settings, pool, winner, nowShowing } = m;
-  const { source, list } = settings;
+  const { source } = settings;
   const surprising = source.kind === 'surprise';
+  // « Pour toi » shows this week's trends until it knows my tastes.
+  const learning = settings.list === 'pour-toi' && m.surprise.learning;
+  const list = learning ? 'tendances' : settings.list;
   const machine = Math.min(width - 20, MAX_WIDTH);
   // The whole machine shows without scrolling, on all but the smallest phones.
   const room = height - insets.top - insets.bottom - AROUND - KEYS - TV_REST;
@@ -87,7 +92,10 @@ export default function Machine() {
     if (surprising)
       return {
         mood: 'cherche',
-        text: 'Tu as déjà tout ce qu’il y a ici. Change de rayon dans les réglages.',
+        text:
+          list === 'pour-toi'
+            ? 'Je n’ai plus rien à te conseiller. Change de rayon dans les réglages.'
+            : 'Tu as déjà tout ce qu’il y a ici. Change de rayon dans les réglages.',
         key: stuck,
       };
     if (source.kind === 'a-voir')
@@ -119,7 +127,7 @@ export default function Machine() {
           : !m.data
             ? ['- - -', 'éteint']
             : surprising
-              ? [LIST_LABELS[list].toLocaleUpperCase('fr'), LIST_LABELS[list]]
+              ? [SHELF_NAMES[list].toLocaleUpperCase('fr'), SHELF_NAMES[list]]
               : [count.toUpperCase(), count];
 
   const screen =
@@ -285,7 +293,9 @@ export default function Machine() {
           : stage === 'tonight'
             ? 'Bonne séance !'
             : surprising
-              ? ELSEWHERE[list]
+              ? learning
+                ? 'Dans les tendances, le temps de connaître tes goûts'
+                : ELSEWHERE[list]
               : m.boxName
                 ? `Dans «\u00a0${m.boxName}\u00a0»`
                 : 'Dans tes films à voir'

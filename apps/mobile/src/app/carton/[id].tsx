@@ -12,6 +12,7 @@ import { Key } from '../../components/Key';
 import { ListBar } from '../../components/ListBar';
 import { Note } from '../../components/Memo';
 import { NameField } from '../../components/NameField';
+import { SEEN_TAG } from '../../components/ShopPoster';
 import { SortRemote } from '../../components/SortRemote';
 import { BackKey } from '../../components/TabScreen';
 import type { IconName } from '../../components/icons';
@@ -25,7 +26,7 @@ import {
 } from '../../lib/films';
 import { filmCount } from '../../lib/format';
 import { drawFrom } from '../../lib/settings';
-import { sortFilms, tagOf, type Tag } from '../../lib/sort';
+import { sortFilms, tagOf } from '../../lib/sort';
 import { useFocusLoad } from '../../lib/useFocusLoad';
 import { useLargeText } from '../../lib/useLargeText';
 import { useListSettings } from '../../lib/useListSettings';
@@ -56,9 +57,6 @@ async function open(id: string, key: string | undefined, signal?: AbortSignal): 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/categories'));
 const openFilm = (tmdbId: number) => router.push(`/film/${tmdbId}`);
 
-/** In my boxes, the films I saw stay: their corner says so. */
-const SEEN: Tag = { text: 'Vu', icon: 'vu', spoken: 'déjà vu' };
-
 /** An open box, seen from above: its films inside, its keys at the bottom. */
 export default function OpenBox() {
   const { id, key } = useLocalSearchParams<{ id: string; key?: string }>();
@@ -77,8 +75,9 @@ export default function OpenBox() {
   const tag = useCallback(
     (film: ListedFilm) => {
       const sorted = tagOf(film, sort);
+      // In my boxes, the films I saw stay: their corner says so.
       if (!film.seen) return sorted;
-      return sorted ? { ...sorted, spoken: `${sorted.spoken}, ${SEEN.spoken}` } : SEEN;
+      return sorted ? { ...sorted, spoken: `${sorted.spoken}, ${SEEN_TAG.spoken}` } : SEEN_TAG;
     },
     [sort],
   );

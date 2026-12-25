@@ -27,7 +27,7 @@ export function MiniPoster({
     >
       {film.posterPath ? (
         <Image
-          source={{ uri: tmdbImage(film.posterPath, 'w92') }}
+          source={{ uri: tmdbImage(film.posterPath, width > 40 ? 'w185' : 'w92') }}
           style={StyleSheet.absoluteFill}
         />
       ) : (

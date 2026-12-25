@@ -21,8 +21,15 @@ type Said = Omit<TicketMessage, 'id'>;
 type Place = Pick<Film, 'inMyList' | 'seen' | 'collectionIds'> & {
   /** Unknown to the machine. */
   addedAt?: string | null;
+  liked?: boolean | null;
 };
 type Placed = Place & Pick<Film, 'tmdbId' | 'posterPath'>;
+
+/** « C'est noté »: « Pour toi » follows. */
+export const NOTED = (liked: boolean): Said =>
+  liked
+    ? { icon: 'aime', text: 'C’est noté : plus de films comme ça' }
+    : { icon: 'pasaime', text: 'C’est noté : moins de films comme ça' };
 
 /**
  * What one does with the film on show: « À voir », « Je l'ai vu », the boxes. Each change shows
@@ -98,7 +105,7 @@ export function useFilmKeys<F extends Placed>() {
   function toggleList() {
     const now = latest.current;
     if (!now) return;
-    const { tmdbId, inMyList, seen, addedAt } = now;
+    const { tmdbId, inMyList, seen, addedAt, liked } = now;
     if (inMyList && !seen)
       return change({ inMyList: false, addedAt: null }, () => removeFromMyList(tmdbId), {
         icon: 'avoir',
@@ -107,7 +114,12 @@ export function useFilmKeys<F extends Placed>() {
       });
     // A film already seen goes back among those to see: it is one or the other.
     change(
-      { inMyList: true, seen: false, addedAt: addedAt ?? new Date().toISOString() },
+      {
+        inMyList: true,
+        seen: false,
+        liked: null,
+        addedAt: addedAt ?? new Date().toISOString(),
+      },
       async () => {
         if (!inMyList) await addToMyList(tmdbId);
         if (seen) await unmarkSeen(tmdbId);
@@ -115,8 +127,8 @@ export function useFilmKeys<F extends Placed>() {
       {
         icon: 'avoir',
         text: seen ? 'Remis dans tes films à voir' : 'Ajouté à tes films à voir',
-        undo: back({ inMyList, seen, addedAt }, async () => {
-          if (seen) await markSeen(tmdbId);
+        undo: back({ inMyList, seen, addedAt, liked }, async () => {
+          if (seen) await markSeen(tmdbId, liked);
           if (!inMyList) await removeFromMyList(tmdbId);
         }),
       },
@@ -126,17 +138,31 @@ export function useFilmKeys<F extends Placed>() {
   function toggleSeen() {
     const now = latest.current;
     if (!now) return;
-    const { tmdbId } = now;
+    const { tmdbId, liked } = now;
     if (now.seen)
-      return change({ seen: false }, () => unmarkSeen(tmdbId), {
+      return change({ seen: false, liked: null }, () => unmarkSeen(tmdbId), {
         icon: 'vu',
         text: now.inMyList ? 'Remis dans tes films à voir' : 'Retiré de tes films déjà vus',
-        undo: back({ seen: true }, () => markSeen(tmdbId)),
+        undo: back({ seen: true, liked }, () => markSeen(tmdbId, liked)),
       });
     change({ seen: true }, () => markSeen(tmdbId), {
       icon: 'vu',
       text: 'Rangé dans tes films déjà vus',
-      undo: back({ seen: false }, () => unmarkSeen(tmdbId)),
+      undo: back({ seen: false, liked: null }, () => unmarkSeen(tmdbId)),
+      onOpinion: rate,
+    });
+  }
+
+  /** « J'ai aimé » or « Pas pour moi »; the same again takes it back. */
+  function rate(liked: boolean) {
+    const now = latest.current;
+    if (!now) return;
+    const { tmdbId } = now;
+    const was = now.liked ?? null;
+    const next = was === liked ? null : liked;
+    change({ liked: next }, () => markSeen(tmdbId, next), {
+      ...(next === null ? { icon: 'vu', text: 'C’est oublié' } : NOTED(next)),
+      undo: back({ liked: was }, () => markSeen(tmdbId, was)),
     });
   }
 
@@ -224,6 +250,7 @@ export function useFilmKeys<F extends Placed>() {
     setError,
     toggleList,
     toggleSeen,
+    rate,
     boxes,
     boxError,
     toggleBox,

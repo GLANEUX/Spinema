@@ -6,6 +6,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import { authClient } from '../lib/auth';
 import RootLayout from '../app/_layout';
 import TabsLayout from '../app/(tabs)/_layout';
+import FindLayout from '../app/(tabs)/rechercher/_layout';
 
 jest.mock('../lib/auth', () => ({
   scheme: 'spinema-test',
@@ -21,7 +22,10 @@ const routes = {
   '(tabs)/index': page('index'),
   '(tabs)/a-voir': page('a-voir'),
   '(tabs)/categories': page('categories'),
-  '(tabs)/rechercher': page('rechercher'),
+  '(tabs)/rechercher/_layout': FindLayout,
+  '(tabs)/rechercher/index': page('rechercher'),
+  '(tabs)/rechercher/[rayon]': page('rayon'),
+  '(tabs)/rechercher/pour-toi': page('pour toi'),
   '(tabs)/moi': page('moi'),
   'film/[id]': page('film'),
   'carton/[id]': page('carton'),
@@ -49,6 +53,9 @@ describe('navigation guard', () => {
     ['/a-voir', true, 'a-voir'],
     ['/categories', true, 'categories'],
     ['/rechercher', true, 'rechercher'],
+    ['/rechercher/populaires', true, 'rayon'],
+    ['/rechercher/pour-toi', true, 'pour toi'],
+    ['/rechercher/pour-toi', false, 'connexion'],
     ['/vus', false, 'connexion'],
     ['/carton/nouveau', false, 'connexion'],
     ['/carton/nouveau', true, 'nouveau carton'],
@@ -100,6 +107,24 @@ describe('« Piocher dans ce carton »', () => {
     expect(screen.getByText('écran index')).toBeTruthy();
     expect(screen.queryByText('écran carton')).toBeNull();
     expect(router.canDismiss()).toBe(false);
+  });
+});
+
+describe('an open shelf', () => {
+  it('stays under the tab bar, and « Rechercher » leads back to the video club', async () => {
+    useSession.mockReturnValue({ data: { user: {} }, isPending: false });
+    await renderRouter(routes, { initialUrl: '/rechercher' });
+    await act(async () => router.push('/rechercher/populaires'));
+    expect(screen.getByText('écran rayon')).toBeTruthy();
+    const tab = screen.getAllByRole('tab')[3]!;
+    expect(tab.props.accessibilityState).toMatchObject({ selected: true });
+    await act(async () => router.dismissTo('/rechercher'));
+    expect(screen.getByText('écran rechercher')).toBeTruthy();
+    expect(screen.queryByText('écran rayon')).toBeNull();
+    // From a link too: the club is behind it.
+    await act(async () => router.push('/rechercher/pour-toi'));
+    await act(async () => router.back());
+    expect(screen.getByText('écran rechercher')).toBeTruthy();
   });
 });
 
