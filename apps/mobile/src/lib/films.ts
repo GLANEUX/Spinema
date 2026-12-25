@@ -7,6 +7,7 @@ import type {
   FilmSearch,
   FilmSummary,
   ListedFilm,
+  MachineFilm,
   MachineSetup,
   NowShowing,
   ShelfFilm,
@@ -224,6 +225,10 @@ export const getCategories = async (signal?: AbortSignal) =>
 
 export const getMachine = (signal?: AbortSignal) =>
   request<MachineSetup>('/me/machine', { signal });
+
+/** Films from outside my lists; `query` comes from `surpriseQuery`. */
+export const getSurprise = async (query: string, signal?: AbortSignal) =>
+  (await request<{ films: MachineFilm[] }>(`/me/machine/surprise?${query}`, { signal })).films;
 
 export const getNowShowing = async (signal?: AbortSignal) =>
   (await request<{ nowShowing: NowShowing | null }>('/me/a-l-affiche', { signal })).nowShowing;

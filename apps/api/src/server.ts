@@ -106,7 +106,7 @@ export async function buildServer({ env, pingDb, accounts, tmdb }: ServerDeps) {
     const filmContext = createFilmContext({ ...accounts, tmdb: filmTmdb });
     await registerFilms(app, filmContext, filmTmdb);
     await registerShelf(app, filmContext);
-    await registerMachine(app, filmContext);
+    await registerMachine(app, filmContext, filmTmdb);
   }
 
   // Real-time channel for live draws (PLAN.md §6). Rooms and events arrive in step 8.

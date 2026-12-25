@@ -1036,9 +1036,23 @@ describe('Carton ouvert', () => {
     expect(await screen.findByText('Horreur')).toBeTruthy();
     expect(screen.getByText('1 film')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Renommer' })).toBeNull();
+    expect(screen.getByText('Il faut au moins 2 films pas encore vus.')).toBeTruthy();
     (router.canGoBack as jest.Mock).mockReturnValueOnce(false);
     await press('Retour à Catégories');
     expect(router.replace).toHaveBeenCalledWith('/categories');
+  });
+
+  it('draws from an automatic box', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'auto', key: 'genre:27' });
+    api.getCategories.mockResolvedValue([autoBox('genre:27', 'Horreur', [1, 2])]);
+    api.getMyList.mockResolvedValue([listed(1), listed(2)]);
+    await render(<OpenBox />);
+    await screen.findByText('2 films');
+    await press('Piocher dans ce carton');
+    const saved = (SecureStore.setItemAsync as jest.Mock).mock.calls.at(-1) as [string, string];
+    expect(saved[0]).toBe('spinema_machine');
+    expect(JSON.parse(saved[1])).toMatchObject({ source: { kind: 'auto', key: 'genre:27' } });
+    expect(router.dismissTo).toHaveBeenCalledWith('/');
   });
 
   it('says when a box is empty or gone, and retries', async () => {

@@ -124,45 +124,50 @@ export default function OpenBox() {
   }
 
   async function draw() {
-    await drawFrom({ kind: 'carton', id });
+    await drawFrom(key ? { kind: 'auto', key } : { kind: 'carton', id });
     // Back to the tabs already open, rather than a second set of them.
     router.dismissTo('/');
   }
 
   const add = () => router.push({ pathname: '/carton/ajouter', params: { id } });
 
-  const keys = !box?.mine ? null : (
-    <>
-      {films.length > 0 ? (
-        <>
-          <Key
-            label="Piocher dans ce carton"
-            icon="piocher"
-            disabled={!drawable}
-            onPress={() => void draw()}
-          />
-          {drawable ? null : (
-            <Text style={styles.why}>Il faut au moins {MIN_POOL_SIZE} films pas encore vus.</Text>
-          )}
-        </>
-      ) : (
-        <Key label="Ajouter des films" icon="plus" onPress={add} />
-      )}
-      <View style={[styles.tools, large && styles.stacked]}>
-        {films.length > 0 ? <Tool label="Ajouter" icon="plus" wide={large} onPress={add} /> : null}
-        <Tool
-          label="Renommer"
-          icon="renommer"
-          wide={large}
-          onPress={() => {
-            setError(null);
-            setName(box.name);
-          }}
-        />
-        <Tool label="Jeter" icon="jeter" wide={large} onPress={throwAway} />
-      </View>
-    </>
-  );
+  const keys =
+    !box || (!box.mine && films.length === 0) ? null : (
+      <>
+        {films.length > 0 ? (
+          <>
+            <Key
+              label="Piocher dans ce carton"
+              icon="piocher"
+              disabled={!drawable}
+              onPress={() => void draw()}
+            />
+            {drawable ? null : (
+              <Text style={styles.why}>Il faut au moins {MIN_POOL_SIZE} films pas encore vus.</Text>
+            )}
+          </>
+        ) : (
+          <Key label="Ajouter des films" icon="plus" onPress={add} />
+        )}
+        {box.mine ? (
+          <View style={[styles.tools, large && styles.stacked]}>
+            {films.length > 0 ? (
+              <Tool label="Ajouter" icon="plus" wide={large} onPress={add} />
+            ) : null}
+            <Tool
+              label="Renommer"
+              icon="renommer"
+              wide={large}
+              onPress={() => {
+                setError(null);
+                setName(box.name);
+              }}
+            />
+            <Tool label="Jeter" icon="jeter" wide={large} onPress={throwAway} />
+          </View>
+        ) : null}
+      </>
+    );
 
   return (
     <SafeAreaView style={styles.wall} edges={['top', 'left', 'right']}>

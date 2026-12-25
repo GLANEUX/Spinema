@@ -194,10 +194,15 @@ export const tmdbImage = (
   size: 'w92' | 'w185' | 'w342' | 'w500' | 'w780' | 'original' = 'w342',
 ) => `https://image.tmdb.org/t/p/${size}${path}`;
 
-/** A film the machine may draw: what its filters need, and where it comes from. */
-export interface MachineFilm extends ShelfFilm {
+/** A film on the machine's TV: its picture, with a line about it. */
+export interface ScreenFilm extends FilmSummary {
+  backdropPath: string | null;
   runtime: number | null;
   genres: number[];
+}
+
+/** A film the machine may draw: what its filters need, and where it comes from. */
+export interface MachineFilm extends ScreenFilm, ShelfFilm {
   /** In my « À voir ». */
   inMyList: boolean;
   /** My collections holding it. */
@@ -213,6 +218,6 @@ export interface MachineSetup {
 
 /** « À l'affiche »: the film accepted from the machine, one per space. */
 export interface NowShowing {
-  film: FilmSummary;
+  film: ScreenFilm;
   acceptedAt: string;
 }

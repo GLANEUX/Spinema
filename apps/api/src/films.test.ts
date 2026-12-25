@@ -389,7 +389,7 @@ describe('discover', () => {
     expect(lastDiscover).toEqual({
       page: 1,
       sort: 'popular',
-      genre: undefined,
+      genres: undefined,
       fromYear: undefined,
       toYear: undefined,
       maxCertification: undefined,
@@ -398,7 +398,7 @@ describe('discover', () => {
     expect(lastDiscover).toMatchObject({
       page: 3,
       sort: 'top',
-      genre: 27,
+      genres: [27],
       fromYear: 1990,
       toYear: 1999,
     });

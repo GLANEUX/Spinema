@@ -7,8 +7,8 @@ Toutes les pages sont dessinées et choisies. Une PR par étape, l'app marche à
 - [x] Le socle : icônes, Bobine, cinq onglets, textes et touches plus lisibles, ouverture sans attendre le réseau
 - [x] À voir et la fiche film : affiches ou tranches couchées, « Trier », ticket avec « Annuler », « Où le regarder »
 - [x] Catégories : nouveaux cartons, « Ranger par », page d'un carton (trier, piocher dedans, ajouter plusieurs films, renommer, jeter)
-- [ ] Piocher : télé et magnéto, piocher dans la liste, un carton (les automatiques aussi) ou au hasard
-- [ ] Rechercher et « Pour toi » : vidéo-club, filtres, « J'ai aimé / Pas pour moi », recommandations
+- [x] Piocher : télé et magnéto, piocher dans la liste, un carton (les automatiques aussi) ou au hasard (« Surprise »)
+- [ ] Rechercher et « Pour toi » : vidéo-club, filtres, « J'ai aimé / Pas pour moi », recommandations (aussi dans « Surprise », sur la télécommande de « Piocher »)
 - [ ] Moi : la cassette, déjà vus, réglages, compte
 - [ ] Accueil, visite guidée, aide de Bobine, connexion
 - [ ] Vérification finale : lecteur d'écran, grands textes, vitesse, sur un vrai téléphone

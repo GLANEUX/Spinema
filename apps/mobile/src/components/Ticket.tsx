@@ -23,7 +23,7 @@ const shape = (w: number, h: number) =>
   `M0 0H${w}V${h / 2 - NOTCH}A${NOTCH} ${NOTCH} 0 0 0 ${w} ${h / 2 + NOTCH}V${h}H0V${h / 2 + NOTCH}A${NOTCH} ${NOTCH} 0 0 0 0 ${h / 2 - NOTCH}Z`;
 
 /**
- * What just happened, printed on a ticket at the bottom of the page, with « Annuler » on its
+ * What just happened, printed on a ticket over the page, with « Annuler » on its
  * stub. It covers nothing for long: it leaves by itself, or with the next one.
  */
 export function Ticket({ message, onGone }: { message: TicketMessage; onGone: () => void }) {

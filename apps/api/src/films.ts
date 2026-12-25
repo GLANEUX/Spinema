@@ -11,6 +11,8 @@ import {
   frenchCertification,
   GENRES,
   genreNames,
+  type Certification,
+  type DiscoverList,
   type Film,
   type FilmSearch,
   type FilmSummary,
@@ -23,6 +25,7 @@ import type { Auth } from './auth';
 import {
   MAX_TMDB_PAGE,
   TmdbUnavailable,
+  type DiscoverOptions,
   type FoundIds,
   type Tmdb,
   type TmdbCountryOffers,
@@ -212,8 +215,28 @@ const discoverQuery = z.object({
   decade: z.enum(DECADES.map((d) => d.key) as [string, ...string[]]).optional(),
   page: z.coerce.number().int().min(1).max(MAX_TMDB_PAGE).default(1),
 });
-/** TMDB's French code for our TP. */
-const TMDB_FRENCH = { TP: 'U' } as Record<string, string>;
+/** One page of a shelf: this week's trends as they are, or the catalogue narrowed by TMDB. */
+export function shelfPage(
+  tmdb: Tmdb,
+  list: DiscoverList,
+  {
+    page,
+    highest,
+    ...narrowed
+  }: Omit<DiscoverOptions, 'sort' | 'maxCertification'> & {
+    /** The highest certification to show. */
+    highest: Certification;
+  },
+): Promise<FoundIds> {
+  if (list === 'tendances') return tmdb.trending(page);
+  return tmdb.discover({
+    ...narrowed,
+    page,
+    sort: list === 'mieux-notes' ? 'top' : 'popular',
+    // Only below -18: with a limit, TMDB leaves unrated films out too. Its code for our TP is U.
+    maxCertification: highest === '18' ? undefined : highest === 'TP' ? 'U' : highest,
+  });
+}
 
 /** What the film routes share: the cache, the signed-in member, the usual errors. */
 export function createFilmContext(deps: FilmsDeps) {
@@ -364,19 +387,16 @@ export async function registerFilms(app: FastifyInstance, context: FilmContext, 
       const user = await member(request, reply);
       if (!user) return reply;
       const { list, genre, decade, page } = query.data;
-      if (list === 'tendances') return listPage(reply, user.age, () => tmdb.trending(page));
       const years = DECADES.find((d) => d.key === decade);
       // For a minor, TMDB already leaves out what is too old, so pages are not half empty.
-      const allowed = allowedCertifications(user.age);
-      const highest = allowed[allowed.length - 1] as string;
+      const highest = allowedCertifications(user.age).at(-1) as Certification;
       return listPage(reply, user.age, () =>
-        tmdb.discover({
+        shelfPage(tmdb, list, {
           page,
-          sort: list === 'mieux-notes' ? 'top' : 'popular',
-          genre,
+          highest,
+          genres: genre ? [genre] : undefined,
           fromYear: years?.from,
           toYear: years?.to,
-          maxCertification: user.age < 18 ? (TMDB_FRENCH[highest] ?? highest) : undefined,
         }),
       );
     },

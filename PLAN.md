@@ -77,9 +77,9 @@ Sans droit particulier, un membre peut : ajouter des films, partager les siens, 
 ### Âge et classification
 - La **date de naissance** est demandée à l'inscription (seul l'âge calculé est affiché, la date reste privée).
 - Chaque film a une **classification française** (TMDB `release_dates`, pays FR ; repli sur la classification US convertie ; sinon **« non classé »**).
-- Dans les filtres de la machine, la classification se choisit par cases : `Tous publics · -10 · -12 · -16 · -18`. **On ne peut pas cocher une classification au-dessus de son âge** : à 17 ans, la case -18 est grisée.
+- Dans les filtres de la machine, la classification se choisit par son **maximum** : `Tous publics · -10 · -12 · -16 · -18`. **On ne peut pas choisir une classification au-dessus de son âge** : à 17 ans, la touche -18 est barrée.
 - **Dans un salon**, la limite est celle du **plus jeune des membres présents** (connectés à la session de tirage) : si Lou a 15 ans et participe, -16 et -18 sont grisés pour tout le monde.
-- **Films « non classés »** : recommandation → **exclus dès qu'un mineur est présent**, inclus sinon. C'est le choix prudent, et il concerne surtout de vieux films ou des films étrangers peu distribués. Un badge « non classé » sur la fiche l'indique.
+- **Films « non classés »** : **exclus dès qu'un mineur est présent ou qu'une classification maximum est choisie** (sous -18), inclus sinon. C'est le choix prudent, et il concerne surtout de vieux films ou des films étrangers peu distribués. Un badge « non classé » sur la fiche l'indique.
 - La même limite s'applique **partout** pour un compte mineur : machine, **découverte** et **recherche** masquent les films au-dessus de son âge (et les non classés).
 - **Âge minimum : 15 ans.** L'inscription est refusée avant 15 ans (en France, sous 15 ans, le traitement des données fondé sur le consentement demande l'accord d'un parent). Les comptes de 15 à 17 ans restent des comptes mineurs : filtrage par classification comme ci-dessous.
 
@@ -89,7 +89,7 @@ Sans droit particulier, un membre peut : ajouter des films, partager les siens, 
 - **Tirage pondéré** (plus tard) : un mode séparé, choisi avant de lancer, où certains films ont plus de chances (🔥 « j'ai très envie », ancienneté dans la liste…).
 
 **Réglages**
-1. **Source** (combinables) : « À voir » (commun + partagés dans un salon), collections, catégories auto.
+1. **Source** (une à la fois) : « À voir » (commun + partagés dans un salon), un carton (collection ou catégorie auto), ou **« Surprise »** : des films hors de ses listes, pris au hasard dans un rayon (tendances, populaires, mieux notés).
 2. **Filtres** : genre(s), type, durée max, période, pays / langue, note minimale, classification (limitée par l'âge, voir ci-dessus).
 3. **Déjà vus** — tout décoché par défaut (= personne ne l'a vu) :
    ```
@@ -103,12 +103,12 @@ Sans droit particulier, un membre peut : ajouter des films, partager les siens, 
 **Tirage**
 - Le serveur tire le **film gagnant**, puis un **échantillon aléatoire** du pool (ex. ~30 films dont le gagnant), dans un **ordre mélangé à chaque lancer**. Comme le rouleau défile vite et change à chaque fois, l'échantillonnage ne se voit pas.
 - L'animation est calculée pour s'arrêter sur le gagnant.
-- **Pas de limite** de relances.
+- **Pas de limite** de relances. « Un autre » ne ressort pas un film déjà sorti tant qu'il en reste d'autres.
 - **Effets sonores** (défilement, arrêt, fanfare) **activés par défaut**, désactivables dans le profil, coupés en mode silencieux. Haptique en plus.
 
 **Résultat**
 - Affichage plein écran de l'**affiche**. Un appui ouvre la **fiche complète** : date de sortie, genres, durée, classification, synopsis, réalisateur, casting principal, note, **bande-annonce** (YouTube via TMDB, lue dans l'app), collections où il se trouve (ex. « DVD »).
-- Une fois accepté, le film passe **« À l'affiche »** (plutôt que « Prévu ce soir », qui ne marche pas si on regarde le lendemain ou l'après-midi). **Un seul film à l'affiche par espace** : en accepter un nouveau remplace l'ancien (avec confirmation). L'affiche du perso et celle de chaque salon sont **indépendantes**.
+- Une fois accepté, le film passe **« À l'affiche »** (plutôt que « Prévu ce soir », qui ne marche pas si on regarde le lendemain ou l'après-midi). **Un seul film à l'affiche par espace** : en accepter un nouveau remplace l'ancien (un ticket le dit, avec « Annuler »). L'affiche du perso et celle de chaque salon sont **indépendantes**.
 - Après la séance : **« Je l'ai vu »** → chaque membre confirme pour lui-même. Le film quitte l'affiche dès qu'un membre l'a confirmé, ou quand quelqu'un le retire. Si personne ne fait rien, rappel au bout de 24 h : « Vous avez vu *Coraline* ? », envoyé **aux présents de la séance** uniquement (à soi-même en perso).
 - On peut toujours **rejeter et relancer**.
 
@@ -426,7 +426,7 @@ Règles permanentes, vérifiées à chaque étape (références : OWASP API Top 
 | Salons | N membres (max 20, 10 salons par personne), propriétaire = créateur, droits délégables. |
 | Cycle de vie | Le propriétaire qui quitte supprime le salon ; pas de transfert en v1. Suppression de compte = tout supprimer. |
 | Invitations | Lien valable 7 jours avec validation des demandes ; pseudo exact uniquement ; blocage possible. |
-| Âge | Date de naissance à l'inscription, **âge minimum 15 ans** ; classification max = âge du plus jeune présent ; non classés exclus si un mineur est présent ; filtrage partout (machine, découverte, recherche) pour un mineur. |
+| Âge | Date de naissance à l'inscription, **âge minimum 15 ans** ; classification max = âge du plus jeune présent ; non classés exclus si un mineur est présent ou si un maximum est choisi ; filtrage partout (machine, découverte, recherche) pour un mineur. |
 | Vu | Booléen par personne, chacun confirme pour soi. Pas de note perso en v1. |
 | Modes de tirage | Normal (v1) ; pondéré = mode séparé, plus tard. |
 | Machine à sous | Ordre mélangé, échantillon aléatoire invisible, min. 2 films, relances illimitées. |

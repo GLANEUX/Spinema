@@ -4,6 +4,12 @@ import { useLargeText } from '../lib/useLargeText';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
 
+/** My boxes, or those made by themselves. */
+export const BOX_SIDES = [
+  { key: 'mes-cartons', label: 'Mes cartons', icon: 'categories' },
+  { key: 'automatiques', label: 'Automatiques', icon: 'baguette' },
+] as const;
+
 /** Two sides of a page, one shown at a time. */
 export function Segment<K extends string>({
   label,

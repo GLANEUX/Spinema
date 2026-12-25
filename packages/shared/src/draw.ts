@@ -54,19 +54,24 @@ export function allowedCertifications(age: number): Certification[] {
   return CERTIFICATIONS.filter((c) => age >= CERTIFICATION_MIN_AGE[c]);
 }
 
-export function filterPool(
-  films: readonly DrawFilm[],
+/** Those kept by a « Classification maximum », never above the age. */
+export function certificationsUpTo(highest: Certification, age: number): Certification[] {
+  return allowedCertifications(Math.min(age, CERTIFICATION_MIN_AGE[highest]));
+}
+
+export function filterPool<F extends DrawFilm>(
+  films: readonly F[],
   members: readonly DrawMember[],
   options: DrawOptions,
-): DrawFilm[] {
+): F[] {
   const age = youngestAge(members);
   const allowed = new Set(
     allowedCertifications(age).filter((c) => options.certifications.includes(c)),
   );
-  const hasMinor = age < 18;
   const presentIds = members.map((m) => m.userId);
   return films.filter((film) => {
-    if (film.certification === null ? hasMinor : !allowed.has(film.certification)) return false;
+    // Nobody rated it: it counts as -18, for a minor as for a family that set a lower limit.
+    if (!allowed.has(film.certification ?? '18')) return false;
     if (options.maxRuntime !== null && film.runtime !== null && film.runtime > options.maxRuntime)
       return false;
     if (options.genres.length > 0 && !film.genres.some((g) => options.genres.includes(g)))
@@ -83,25 +88,46 @@ export type RandomInt = (max: number) => number;
 
 export const MIN_POOL_SIZE = 2;
 
-export interface Spin {
-  winner: DrawFilm;
+export interface Spin<F extends DrawFilm = DrawFilm> {
+  winner: F;
   /** Films shown on the reel, in order; the winner sits at `winnerIndex`. */
-  reel: DrawFilm[];
+  reel: F[];
   winnerIndex: number;
 }
 
+export interface SpinOptions {
+  reelSize?: number;
+  /** Films that came out already, oldest first: they wait until all the others did too. */
+  passed?: readonly number[];
+}
+
 /**
- * Picks the winner, then a shuffled reel of `reelSize` films that ends a few
- * slots after the winner so the animation can slow down onto it.
+ * Picks the winner, then a random reel of `reelSize` films that ends a few slots after the winner
+ * so the animation can slow down onto it. The same film never shows twice in a row.
  */
-export function spin(pool: readonly DrawFilm[], random: RandomInt, reelSize = 32): Spin {
+export function spin<F extends DrawFilm>(
+  pool: readonly F[],
+  random: RandomInt,
+  { reelSize = 32, passed = [] }: SpinOptions = {},
+): Spin<F> {
   if (pool.length < MIN_POOL_SIZE) throw new Error(`A draw needs at least ${MIN_POOL_SIZE} films`);
-  const winner = pool[random(pool.length)]!;
+  const all = pool.map((_, i) => i);
+  const waiting = new Set(passed);
+  const fresh = all.filter((i) => !waiting.has(pool[i]!.tmdbId));
+  const last = passed[passed.length - 1];
+  const open = fresh.length > 0 ? fresh : all.filter((i) => pool[i]!.tmdbId !== last);
+  const won = open[random(open.length)]!;
   const winnerIndex = Math.max(0, reelSize - 4);
-  const reel = Array.from({ length: reelSize }, (_, i) =>
-    i === winnerIndex ? winner : pool[random(pool.length)]!,
-  );
-  return { winner, reel, winnerIndex };
+
+  // Any film but its neighbour, from the winner to both ends.
+  const other = (neighbour: number) => {
+    const i = random(pool.length - 1);
+    return i >= neighbour ? i + 1 : i;
+  };
+  const slots = new Array<number>(reelSize).fill(won);
+  for (let i = winnerIndex - 1; i >= 0; i -= 1) slots[i] = other(slots[i + 1]!);
+  for (let i = winnerIndex + 1; i < reelSize; i += 1) slots[i] = other(slots[i - 1]!);
+  return { winner: pool[won]!, reel: slots.map((i) => pool[i]!), winnerIndex };
 }
 
 export type Vote = 'ok' | 'veto';

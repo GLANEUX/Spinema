@@ -15,7 +15,7 @@ import { GroupRemote } from '../../components/GroupRemote';
 import { Key } from '../../components/Key';
 import { REMOTE_HINT, SmallKey } from '../../components/ListBar';
 import { Note } from '../../components/Memo';
-import { Segment } from '../../components/Segment';
+import { BOX_SIDES, Segment } from '../../components/Segment';
 import { TabScreen } from '../../components/TabScreen';
 import { getCategories, getCollections } from '../../lib/films';
 import {
@@ -26,11 +26,6 @@ import {
 } from '../../lib/settings';
 import { useFocusLoad } from '../../lib/useFocusLoad';
 import { useLargeText } from '../../lib/useLargeText';
-
-const SIDES = [
-  { key: 'mes-cartons', label: 'Mes cartons', icon: 'categories' },
-  { key: 'automatiques', label: 'Automatiques', icon: 'baguette' },
-] as const;
 
 /** Why there is no box, when there are films to see. */
 const NOTHING: Partial<Record<Criterion, string>> = {
@@ -96,7 +91,7 @@ export default function Categories() {
     <View style={styles.top}>
       <Segment
         label="Quelles catégories"
-        options={SIDES}
+        options={BOX_SIDES}
         value={side}
         onChange={(next) => change({ side: next })}
       />

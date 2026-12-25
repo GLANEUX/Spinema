@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   allowedCertifications,
+  certificationsUpTo,
   fillMissingVotes,
   filterPool,
   isImposed,
@@ -46,6 +47,11 @@ describe('age limit', () => {
     expect(allowedCertifications(8)).toEqual(['TP']);
     expect(allowedCertifications(18)).toEqual(['TP', '10', '12', '16', '18']);
   });
+  it('stops at the maximum chosen, or at the age when it is lower', () => {
+    expect(certificationsUpTo('12', 30)).toEqual(['TP', '10', '12']);
+    expect(certificationsUpTo('TP', 30)).toEqual(['TP']);
+    expect(certificationsUpTo('18', 15)).toEqual(['TP', '10', '12']);
+  });
 });
 
 describe('filterPool', () => {
@@ -66,7 +72,11 @@ describe('filterPool', () => {
     expect(ids(filterPool(films, withLou, all))).toEqual([1, 4, 5, 7]);
   });
   it('respects the certifications ticked on the remote', () => {
-    expect(ids(filterPool(films, adults, { ...all, certifications: ['16'] }))).toEqual([2, 3]);
+    expect(ids(filterPool(films, adults, { ...all, certifications: ['16'] }))).toEqual([2]);
+  });
+  it('drops unrated films as soon as a limit is set', () => {
+    const upTo16 = { ...all, certifications: certificationsUpTo('16', 30) };
+    expect(ids(filterPool(films, adults, upTo16))).toEqual([1, 2, 4, 5, 7]);
   });
   it('applies runtime, genre and session exclusions', () => {
     expect(
@@ -89,17 +99,37 @@ describe('spin', () => {
 
   it('puts the winner at the end of the reel', () => {
     n = 1;
-    const result = spin(pool, cycle, 10);
+    const result = spin(pool, cycle, { reelSize: 10 });
     expect(result.winner.tmdbId).toBe(2);
     expect(result.winnerIndex).toBe(6);
     expect(result.reel).toHaveLength(10);
     expect(result.reel[6]).toBe(result.winner);
   });
   it('handles a reel shorter than the lead-out', () => {
-    expect(spin(pool, () => 0, 2).winnerIndex).toBe(0);
+    expect(spin(pool, () => 0, { reelSize: 2 }).winnerIndex).toBe(0);
   });
   it('needs at least two films', () => {
     expect(() => spin([film(1)], () => 0)).toThrow();
+  });
+  it('never shows the same film twice in a row', () => {
+    for (const films of [pool, pool.slice(0, 2)])
+      for (let from = 0; from < 12; from += 1) {
+        n = from;
+        const { reel } = spin(films, cycle);
+        expect(reel).toHaveLength(32);
+        expect(reel.some((f, i) => f === reel[i + 1])).toBe(false);
+      }
+  });
+  it('brings out the films that did not come yet, then starts again', () => {
+    const won = (passed: number[], random: (max: number) => number) =>
+      spin(pool, random, { passed }).winner.tmdbId;
+    const last = (max: number) => max - 1;
+    expect(won([2], () => 0)).toBe(1);
+    expect(won([2], last)).toBe(3);
+    expect(won([3, 1], () => 0)).toBe(2);
+    // All of them came: anyone but the last.
+    expect(won([2, 3, 1], () => 0)).toBe(2);
+    expect(won([1, 2, 3], last)).toBe(2);
   });
 });
 

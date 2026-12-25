@@ -42,6 +42,8 @@ export async function saveMachineSettings(settings: object): Promise<void> {
   }
 }
 
+let asked = false;
+
 /**
  * « Piocher dans ce carton »: the machine will draw from it. The genres go, they were chosen among
  * the films of another place.
@@ -49,6 +51,14 @@ export async function saveMachineSettings(settings: object): Promise<void> {
 export async function drawFrom(source: Source): Promise<void> {
   const settings = parseSettings(await loadMachineSettings());
   await saveMachineSettings({ ...settings, source, genres: [] });
+  asked = true;
+}
+
+/** Whether a draw was just asked for from another page: the machine then opens ready for it. */
+export function takeAsked(): boolean {
+  const was = asked;
+  asked = false;
+  return was;
 }
 
 /** The lists that remember how they are shown: « À voir », and all the boxes together. */
