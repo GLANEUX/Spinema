@@ -88,7 +88,7 @@ export interface Tmdb {
   movie(id: number): Promise<TmdbMovie | null>;
   /** The films everyone talks about this week. */
   trending(page: number): Promise<FoundIds>;
-  /** Films by popularity or rating, narrowed by genre, years and French certification. */
+  /** Films by popularity or rating, narrowed by genre, runtime, years and French certification. */
   discover(options: DiscoverOptions): Promise<FoundIds>;
 }
 
@@ -101,7 +101,10 @@ export interface FoundIds {
 export interface DiscoverOptions {
   page: number;
   sort: 'popular' | 'top';
-  genre?: number;
+  /** Films of any of these genres. */
+  genres?: number[];
+  /** Minutes. */
+  maxRuntime?: number;
   /** First and last year of release, both included. */
   fromYear?: number | null;
   toYear?: number;
@@ -172,7 +175,7 @@ export function createTmdb({
         page,
       );
     },
-    async discover({ page, sort, genre, fromYear, toYear, maxCertification }) {
+    async discover({ page, sort, genres, maxRuntime, fromYear, toYear, maxCertification }) {
       const params: Record<string, string> = {
         page: String(page),
         language: 'fr-FR',
@@ -181,7 +184,8 @@ export function createTmdb({
         sort_by: sort === 'top' ? 'vote_average.desc' : 'popularity.desc',
       };
       if (sort === 'top') params['vote_count.gte'] = String(MIN_VOTES);
-      if (genre) params.with_genres = String(genre);
+      if (genres?.length) params.with_genres = genres.join('|');
+      if (maxRuntime) params['with_runtime.lte'] = String(maxRuntime);
       if (fromYear) params['primary_release_date.gte'] = `${fromYear}-01-01`;
       if (toYear) params['primary_release_date.lte'] = `${toYear}-12-31`;
       if (maxCertification) {

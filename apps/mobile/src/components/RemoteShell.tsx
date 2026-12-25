@@ -44,15 +44,33 @@ export function RemoteShell({
   );
 }
 
-/** The top of a remote: its LCD, between round keys. */
-export function RemoteTop({ children }: { children: ReactNode }) {
-  return <View style={styles.top}>{children}</View>;
+/** The top of a remote: its LCD between two round keys, or below them with large text. */
+export function RemoteTop({
+  left,
+  right,
+  children,
+}: {
+  left?: ReactNode;
+  right: ReactNode;
+  children: ReactNode;
+}) {
+  const large = useLargeText();
+  return (
+    <>
+      <View style={[styles.top, large && styles.apart]}>
+        {left}
+        {large ? null : children}
+        {right}
+      </View>
+      {large ? <View style={styles.top}>{children}</View> : null}
+    </>
+  );
 }
 
 /** The green screen: TalkBack reads it again when it changes. */
 export function Lcd({ big, small }: { big: string; small: string }) {
   return (
-    <View style={styles.lcd} accessible accessibilityLiveRegion="polite">
+    <View style={[styles.lcd, LCD_GLASS]} accessible accessibilityLiveRegion="polite">
       <Text style={styles.lcdBig}>{big}</Text>
       <Text style={styles.lcdSmall}>{small}</Text>
     </View>
@@ -89,53 +107,15 @@ export function RoundKey({
   );
 }
 
-/** Rubber keys, one of them down. */
-export function RubberKeys({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View style={styles.keys} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {children}
-    </View>
-  );
-}
+/** The dark glass over green letters, on the remotes and the machine. */
+export const LCD_GLASS = {
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderRadius: 5,
+  backgroundColor: theme.colors.ledFond,
+  boxShadow: 'inset 0 3px 6px rgba(0, 0, 0, 0.65), 0 1px 0 rgba(255, 255, 255, 0.22)',
+} as const;
 
-export function RubberKey({
-  label,
-  icon,
-  wide,
-  on,
-  onPress,
-}: {
-  label: string;
-  icon: IconName;
-  /** Two in a row rather than three; with large text they all are. */
-  wide: boolean;
-  on: boolean;
-  onPress: () => void;
-}) {
-  const large = useLargeText();
-  const ink = on ? theme.colors.feutre : RUBBER_INK;
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: on }}
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.key,
-        wide || large ? styles.keyWide : styles.keyThird,
-        on ? styles.keyOn : styles.keyOff,
-        pressed && styles.sunk,
-      ]}
-    >
-      <Icon name={icon} size={28} color={ink} />
-      <Text style={[styles.keyText, { color: ink }]} maxFontSizeMultiplier={1.5}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-export const RUBBER_INK = '#F4EBD3';
 /** Every light and shadow below also has a plain colour, for the phones that cannot draw them. */
 const styles = StyleSheet.create({
   veil: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.4)', justifyContent: 'flex-end' },
@@ -163,6 +143,7 @@ const styles = StyleSheet.create({
   },
   inner: { paddingHorizontal: 20, paddingTop: 16, gap: 18 },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  apart: { justifyContent: 'space-between' },
   roundWrap: { minWidth: 58, alignItems: 'center', gap: 6, paddingTop: 3 },
   round: {
     width: 50,
@@ -188,12 +169,7 @@ const styles = StyleSheet.create({
     minHeight: 58,
     paddingHorizontal: 6,
     paddingVertical: 6,
-    borderRadius: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
     gap: 2,
-    backgroundColor: theme.colors.ledFond,
-    boxShadow: 'inset 0 3px 6px rgba(0, 0, 0, 0.65), 0 1px 0 rgba(255, 255, 255, 0.22)',
   },
   lcdBig: {
     fontFamily: theme.fonts.led,
@@ -209,31 +185,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: theme.colors.led,
   },
-  keys: { flexDirection: 'row', flexWrap: 'wrap', gap: 15 },
-  key: {
-    minHeight: 74,
-    paddingHorizontal: 4,
-    paddingVertical: 8,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  keyThird: { flexGrow: 1, flexBasis: '26%' },
-  keyWide: { flexGrow: 1, flexBasis: '40%' },
-  keyOff: {
-    backgroundColor: '#3D3D42',
-    backgroundImage: 'radial-gradient(120% 95% at 50% 8%, #66666d, #3d3d42 46%, #232326)',
-    boxShadow:
-      '0 0 0 3px #0d0d0e, 0 6px 6px 2px rgba(0, 0, 0, 0.7), inset 0 2px 1px rgba(255, 255, 255, 0.36), inset 0 -5px 6px rgba(0, 0, 0, 0.55)',
-  },
-  keyOn: {
-    transform: [{ translateY: 3 }],
-    backgroundColor: theme.colors.etiquette,
-    backgroundImage: 'radial-gradient(120% 95% at 50% 20%, #fffbe9, #efe3c4 55%, #c9ba90)',
-    boxShadow:
-      '0 0 0 3px #0d0d0e, 0 0 18px 3px rgba(239, 227, 196, 0.42), inset 0 3px 5px rgba(90, 70, 20, 0.45)',
-  },
-  keyText: { fontFamily: theme.fonts.texteFort, fontSize: 16, textAlign: 'center' },
   brand: { alignItems: 'center', paddingTop: 2 },
 });

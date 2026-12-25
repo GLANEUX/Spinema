@@ -1,18 +1,11 @@
 import { useRef, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type FlatList,
-  type TextInputInstance,
-} from 'react-native';
+import { StyleSheet, Text, View, type FlatList, type TextInputInstance } from 'react-native';
 import { router } from 'expo-router';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { theme, type FilmSummary } from '@spinema/shared';
 import { BottomBar } from '../../components/BottomBar';
 import { CARDBOARD } from '../../components/Carton';
+import { Chips } from '../../components/Chips';
 import { FilmPicker } from '../../components/FilmPicker';
 import { Key } from '../../components/Key';
 import { Note } from '../../components/Memo';
@@ -21,7 +14,6 @@ import { TabScreen } from '../../components/TabScreen';
 import { createCollection, getCollections, getMyList, messageOf } from '../../lib/films';
 import { filmCount } from '../../lib/format';
 import { useFocusLoad } from '../../lib/useFocusLoad';
-import { useLargeText } from '../../lib/useLargeText';
 import { usePicked } from '../../lib/usePicked';
 
 const IDEAS = [
@@ -58,7 +50,6 @@ export default function NewBox() {
   const [busy, setBusy] = useState(false);
   const field = useRef<TextInputInstance>(null);
   const list = useRef<FlatList<FilmSummary[]>>(null);
-  const large = useLargeText();
   const ideas = data?.ideas ?? IDEAS;
 
   async function create() {
@@ -80,25 +71,6 @@ export default function NewBox() {
       setBusy(false);
     }
   }
-
-  const chips = ideas.map((idea) => {
-    const on = same(name, idea);
-    return (
-      <Pressable
-        key={idea}
-        accessibilityRole="button"
-        accessibilityState={{ selected: on }}
-        accessibilityHint="Donne ce nom au carton"
-        onPress={() => {
-          setName(idea);
-          setError(null);
-        }}
-        style={[styles.chip, on && styles.chipOn]}
-      >
-        <Text style={[styles.chipText, on && styles.chipTextOn]}>{idea}</Text>
-      </Pressable>
-    );
-  });
 
   return (
     <TabScreen
@@ -124,18 +96,17 @@ export default function NewBox() {
                   onSubmit={() => {}}
                 />
               </View>
-              {large ? (
-                <View style={[styles.chips, styles.wrap]}>{chips}</View>
-              ) : (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  contentContainerStyle={styles.chips}
-                >
-                  {chips}
-                </ScrollView>
-              )}
+              <Chips
+                kind="button"
+                label="Des idées de noms"
+                hint="Donne ce nom au carton"
+                options={ideas.map((idea) => ({ key: idea, label: idea }))}
+                value={ideas.find((idea) => same(name, idea))}
+                onChange={(idea) => {
+                  setName(idea);
+                  setError(null);
+                }}
+              />
               {loadError ? (
                 <View style={styles.message}>
                   <Note tone="error" on="wall">
@@ -194,19 +165,6 @@ const styles = StyleSheet.create({
     ...CARDBOARD,
     boxShadow: '0 8px 12px rgba(0, 0, 0, 0.5)',
   },
-  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
-  wrap: { flexWrap: 'wrap' },
-  chip: {
-    minHeight: theme.touche.zoneMin,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    borderWidth: 2,
-    borderColor: '#A9927D',
-    borderRadius: theme.touche.zoneMin / 2,
-  },
-  chipOn: { borderColor: c.etiquette, backgroundColor: c.etiquette },
-  chipText: { fontFamily: theme.fonts.texteFort, fontSize: 15, color: c.etiquette },
-  chipTextOn: { color: c.feutre },
   message: { gap: 12, paddingHorizontal: 16 },
   text: {
     paddingHorizontal: 16,

@@ -58,7 +58,7 @@ describe('TMDB client', () => {
     });
   });
 
-  it('lists trends and discovers by sort, genre, years and French certification', async () => {
+  it('lists trends and discovers by sort, genre, runtime, years and French certification', async () => {
     const fetch = vi.fn(async (_url: URL | RequestInfo) =>
       json({ page: 1, total_pages: 900, results: [{ id: 5 }] }),
     );
@@ -72,12 +72,14 @@ describe('TMDB client', () => {
     expect(params.get('include_adult')).toBe('false');
     expect(params.get('vote_count.gte')).toBeNull();
     expect(params.get('with_genres')).toBeNull();
+    expect(params.get('with_runtime.lte')).toBeNull();
     expect(params.get('certification_country')).toBeNull();
 
     await tmdb.discover({
       page: 1,
       sort: 'top',
-      genre: 27,
+      genres: [27, 53],
+      maxRuntime: 120,
       fromYear: 1990,
       toYear: 1999,
       maxCertification: '12',
@@ -85,7 +87,8 @@ describe('TMDB client', () => {
     params = new URL(String(fetch.mock.calls[2]![0])).searchParams;
     expect(params.get('sort_by')).toBe('vote_average.desc');
     expect(params.get('vote_count.gte')).toBe('300');
-    expect(params.get('with_genres')).toBe('27');
+    expect(params.get('with_genres')).toBe('27|53');
+    expect(params.get('with_runtime.lte')).toBe('120');
     expect(params.get('primary_release_date.gte')).toBe('1990-01-01');
     expect(params.get('primary_release_date.lte')).toBe('1999-12-31');
     expect(params.get('certification_country')).toBe('FR');

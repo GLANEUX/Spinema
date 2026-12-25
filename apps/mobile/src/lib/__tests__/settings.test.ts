@@ -2,12 +2,16 @@ import * as SecureStore from 'expo-secure-store';
 import {
   DEFAULT_CATEGORIES,
   DEFAULT_LIST,
+  drawFrom,
   loadCategoriesSettings,
   saveCategoriesSettings,
   loadListSettings,
+  loadMachineSettings,
   loadSound,
   saveListSettings,
+  saveMachineSettings,
   saveSound,
+  takeAsked,
 } from '../settings';
 
 jest.mock('expo-secure-store', () => ({
@@ -70,5 +74,29 @@ describe('what « Catégories » shows', () => {
     }
     (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error('keystore'));
     await expect(saveCategoriesSettings(DEFAULT_CATEGORIES)).resolves.toBeUndefined();
+  });
+});
+
+describe('what the machine draws from', () => {
+  it('is remembered, and forgiven when unreadable', async () => {
+    store.getItemAsync.mockResolvedValueOnce('{"maxRuntime":90}');
+    expect(await loadMachineSettings()).toEqual({ maxRuntime: 90 });
+    store.getItemAsync.mockResolvedValueOnce('pas du JSON');
+    expect(await loadMachineSettings()).toBeNull();
+    store.setItemAsync.mockRejectedValueOnce(new Error('keystore'));
+    await expect(saveMachineSettings({})).resolves.toBeUndefined();
+  });
+
+  it('changes from another page, without the genres of the place before', async () => {
+    expect(takeAsked()).toBe(false);
+    store.getItemAsync.mockResolvedValueOnce('{"maxRuntime":90,"genres":[27]}');
+    await drawFrom({ kind: 'auto', key: 'epoque:1980' });
+    expect(JSON.parse(store.setItemAsync.mock.calls.at(-1)![1])).toMatchObject({
+      source: { kind: 'auto', key: 'epoque:1980' },
+      maxRuntime: 90,
+      genres: [],
+    });
+    expect(takeAsked()).toBe(true);
+    expect(takeAsked()).toBe(false);
   });
 });
