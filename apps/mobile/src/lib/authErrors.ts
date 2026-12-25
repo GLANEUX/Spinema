@@ -1,7 +1,9 @@
 /** Error returned by the Better Auth client. */
 export type AuthError = { code?: string; message?: string; status?: number } | null | undefined;
 
-const WRONG_CREDENTIALS = 'E-mail ou mot de passe incorrect.';
+/** Shown under the password: it says nothing of which of the two is wrong. */
+export const WRONG_CREDENTIALS =
+  'Ça ne correspond pas. Vérifie ton e-mail ou ton pseudo, et ton mot de passe.';
 const NETWORK = 'Pas de connexion au serveur.';
 
 const MESSAGES: Record<string, string> = {

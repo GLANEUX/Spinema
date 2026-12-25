@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { router } from 'expo-router';
 import type { AutoBox, CollectionSummary, MachineFilm, NowShowing } from '@spinema/shared';
 import * as films from '../../lib/films';
+import { goTo, useGuidedMachine, useStage } from '../../lib/guide';
 import * as settings from '../../lib/settings';
 import Machine from '../../app/(tabs)/index';
 
@@ -524,5 +525,55 @@ describe('animations', () => {
     await act(() => change(true));
     await draw();
     expect(remove).toHaveBeenCalled();
+  });
+});
+
+describe('the first draw, that Bobine guides', () => {
+  let guide: { stage: ReturnType<typeof useStage>; machine: ReturnType<typeof useGuidedMachine> };
+  /** What Bobine knows of the machine. */
+  function Bobine() {
+    guide = { stage: useStage(), machine: useGuidedMachine() };
+    return null;
+  }
+  const guided = async () => {
+    await render(
+      <>
+        <Machine />
+        <Bobine />
+      </>,
+    );
+    // The welcome opened before any film was kept.
+    await screen.findByText('0 FILM');
+  };
+  beforeEach(() => api.getMachine.mockResolvedValue({ age: 30, films: [] }));
+  afterEach(() => act(async () => goTo(null)));
+
+  it('takes the films just kept, whatever the machine was set to, then tells of the film', async () => {
+    saved.mockResolvedValue({ source: { kind: 'carton', id: 'b1' }, maxRuntime: 90 });
+    await guided();
+    expect(guide.machine).toBeNull();
+    api.getMachine.mockResolvedValue({ age: 30, films: [film(1), film(2, { runtime: 200 })] });
+    await act(async () => goTo('draw'));
+    expect(await screen.findByText('2 FILMS')).toBeTruthy();
+    expect(settings.saveMachineSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ source: { kind: 'a-voir' }, maxRuntime: null }),
+    );
+    expect(guide.machine).toMatchObject({ status: 'ready' });
+    await act(async () => {
+      guide.machine?.pull();
+      goTo('drawing');
+    });
+    expect(await screen.findByText('La machine a sorti…')).toBeTruthy();
+    expect(guide).toMatchObject({ stage: 'drawn', machine: null });
+  });
+
+  it('says that it has nothing to draw', async () => {
+    await guided();
+    let answer: (error: unknown) => void = () => {};
+    api.getMachine.mockReturnValue(new Promise((_, reject) => (answer = reject)));
+    await act(async () => goTo('draw'));
+    expect(guide.machine).toMatchObject({ status: 'waiting' });
+    await act(async () => answer(offline()));
+    expect(guide.machine).toMatchObject({ status: 'failed' });
   });
 });

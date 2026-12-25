@@ -11,7 +11,11 @@ import { versionName } from '../../../lib/variant';
 /** « À propos »: where the films come from (TMDB and JustWatch must be named), and the version. */
 export default function About() {
   return (
-    <TabScreen title="À propos" back={{ label: 'Moi', onPress: () => router.dismissTo('/moi') }}>
+    <TabScreen
+      help="moi"
+      title="À propos"
+      back={{ label: 'Moi', onPress: () => router.dismissTo('/moi') }}
+    >
       <Page>
         <Paper>
           <>

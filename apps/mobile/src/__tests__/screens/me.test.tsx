@@ -76,6 +76,10 @@ describe('Moi', () => {
       await press(name);
       expect(router.navigate).toHaveBeenLastCalledWith(to);
     }
+    await press('Demander à Bobine, Comment marche l’app');
+    expect(router.push).toHaveBeenCalledWith('/aide');
+    await press('Aide de Bobine');
+    expect(screen.getByRole('header', { name: 'Ici, c’est chez toi' })).toBeTruthy();
   });
 
   it.each([

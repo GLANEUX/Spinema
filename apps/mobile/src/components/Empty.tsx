@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { StyleSheet, View, useWindowDimensions, type TextInstance } from 'react-native';
 import { theme } from '@spinema/shared';
 import { Bobine, type Mood } from './Bobine';
 import { Text } from './Text';
@@ -9,21 +9,31 @@ export function Empty({
   mood,
   title,
   text,
+  big = false,
+  titleRef,
   children,
 }: {
   mood: Mood;
   title: string;
-  text: string;
+  text: ReactNode;
+  /** The only thing on its page. */
+  big?: boolean;
+  titleRef?: Ref<TextInstance>;
   /** The keys that get things started. */
   children?: ReactNode;
 }) {
+  const { height } = useWindowDimensions();
   return (
-    <View style={styles.wrap}>
-      <Bobine mood={mood} size={170} />
-      <Text style={styles.title} accessibilityRole="header">
+    <View style={[styles.wrap, big && styles.whole]}>
+      <Bobine mood={mood} size={big ? Math.min(230, Math.round(height * 0.27)) : 170} />
+      <Text
+        ref={titleRef}
+        style={[styles.title, big && styles.bigTitle]}
+        accessibilityRole="header"
+      >
         {title}
       </Text>
-      <Text style={styles.text}>{text}</Text>
+      <Text style={[styles.text, big && styles.bigText]}>{text}</Text>
       {children}
     </View>
   );
@@ -32,6 +42,7 @@ export function Empty({
 const c = theme.colors;
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: 16, paddingVertical: 24 },
+  whole: { flexGrow: 1, justifyContent: 'center' },
   title: {
     fontFamily: theme.fonts.feutre,
     fontSize: 26,
@@ -46,4 +57,6 @@ const styles = StyleSheet.create({
     color: c.etiquette,
     textAlign: 'center',
   },
+  bigTitle: { fontSize: 29, lineHeight: 35 },
+  bigText: { fontSize: 19, lineHeight: 27 },
 });

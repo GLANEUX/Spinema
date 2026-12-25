@@ -36,7 +36,7 @@ export function Note({
 }: {
   children: ReactNode;
   tone?: 'plain' | 'error' | 'ok';
-  /** What it is written on: the red of an error only reads on paper. */
+  /** What it is written on: the red of an error, for one, only reads on paper. */
   on?: 'paper' | 'wall' | 'carton';
 }) {
   return (
@@ -45,7 +45,7 @@ export function Note({
         styles.note,
         tone === 'error' && styles.error,
         tone === 'ok' && styles.ok,
-        on === 'wall' && styles.onWall,
+        on === 'wall' && [styles.onWall, { color: ON_WALL[tone] }],
         on === 'carton' && styles.onCarton,
       ]}
       accessibilityRole={tone === 'error' ? 'alert' : 'text'}
@@ -57,6 +57,7 @@ export function Note({
 }
 
 const c = theme.colors;
+const ON_WALL = { plain: c.etiquette, error: '#FF9C8A', ok: '#BFE3DF' };
 const styles = StyleSheet.create({
   wrap: { alignSelf: 'stretch', alignItems: 'center' },
   pin: {
@@ -85,6 +86,6 @@ const styles = StyleSheet.create({
   note: { fontFamily: theme.fonts.texte, fontSize: 15, lineHeight: 21, color: '#4A443C' },
   error: { color: '#9B2C22', fontFamily: theme.fonts.texteFort },
   ok: { color: '#2F5F5C', fontFamily: theme.fonts.texteFort },
-  onWall: { color: '#FF9C8A', fontSize: 16, lineHeight: 22 },
+  onWall: { fontSize: 16, lineHeight: 22 },
   onCarton: { color: c.feutre },
 });

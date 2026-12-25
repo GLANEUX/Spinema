@@ -1,9 +1,9 @@
-import { attempt, authErrorMessage } from '../authErrors';
+import { WRONG_CREDENTIALS, attempt, authErrorMessage } from '../authErrors';
 
 describe('authErrorMessage', () => {
   it('gives the same answer for every wrong sign-in', () => {
     for (const code of ['INVALID_EMAIL_OR_PASSWORD', 'INVALID_USERNAME_OR_PASSWORD']) {
-      expect(authErrorMessage({ code, status: 401 })).toBe('E-mail ou mot de passe incorrect.');
+      expect(authErrorMessage({ code, status: 401 })).toBe(WRONG_CREDENTIALS);
     }
   });
 

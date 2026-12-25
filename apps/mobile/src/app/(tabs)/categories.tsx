@@ -149,7 +149,7 @@ export default function Categories() {
   );
 
   return (
-    <TabScreen title="Catégories">
+    <TabScreen help="categories" title="Catégories">
       {/* Large text leaves too little room under it: it then scrolls with the boxes. */}
       {large ? null : top}
       <FlatList

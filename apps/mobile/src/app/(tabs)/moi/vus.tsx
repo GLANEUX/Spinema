@@ -40,6 +40,7 @@ export default function Seen() {
 
   return (
     <TabScreen
+      help="moi"
       title="Déjà vus"
       subtitle={data === null && !error ? 'Je cherche tes films vus…' : undefined}
       back={{ label: 'Moi', onPress: () => router.dismissTo('/moi') }}

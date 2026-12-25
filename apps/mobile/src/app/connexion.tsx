@@ -1,12 +1,17 @@
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Key } from '../components/Key';
+import { theme } from '@spinema/shared';
 import { Field } from '../components/Field';
-import { Memo, Note } from '../components/Memo';
+import { Key } from '../components/Key';
+import { Note } from '../components/Memo';
+import { Text } from '../components/Text';
 import { TextLink } from '../components/TextLink';
 import { Wall } from '../components/Wall';
 import { authClient } from '../lib/auth';
-import { attempt } from '../lib/authErrors';
+import { WRONG_CREDENTIALS, attempt } from '../lib/authErrors';
+
+const leave = () => (router.canGoBack() ? router.back() : router.replace('/entree'));
 
 /** Sign-in with e-mail or pseudo (docs/comptes.md). The route guard opens the app once signed in. */
 export default function SignIn() {
@@ -33,37 +38,68 @@ export default function SignIn() {
     setBusy(false);
   }
 
+  const wrong = error === WRONG_CREDENTIALS;
   return (
-    <Wall>
-      <Memo title="Bon retour">
-        {verifie === '1' && <Note tone="ok">Ton e-mail est confirmé, tu peux te connecter.</Note>}
-        <Field
-          label="E-mail ou pseudo"
-          value={identifier}
-          onChangeText={setIdentifier}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          autoComplete="username"
-          textContentType="username"
-        />
-        <Field
-          label="Mot de passe"
-          value={password}
-          onChangeText={setPassword}
-          secret
-          autoCapitalize="none"
-          autoComplete="current-password"
-          textContentType="password"
-          onSubmitEditing={() => void submit()}
-        />
-        {error && <Note tone="error">{error}</Note>}
-        <TextLink
-          label="Mot de passe oublié ?"
-          onPress={() => router.push('/mot-de-passe-oublie')}
-        />
-      </Memo>
-      <Key label="Entrer" onPress={() => void submit()} busy={busy} />
-      <TextLink label="Créer un compte" light onPress={() => router.push('/inscription')} />
+    <Wall
+      back={{ onPress: leave }}
+      title={'Te revoilà\u00a0!'}
+      foot={
+        <View style={styles.newcomer}>
+          <Text style={styles.text}>Pas encore de compte&nbsp;?</Text>
+          <TextLink label="En créer un" light onPress={() => router.replace('/inscription')} />
+        </View>
+      }
+    >
+      {verifie === '1' ? (
+        <Note tone="ok" on="wall">
+          Ton e-mail est confirmé, tu peux te connecter.
+        </Note>
+      ) : null}
+      <Field
+        on="wall"
+        label="Ton e-mail ou ton pseudo"
+        value={identifier}
+        onChangeText={setIdentifier}
+        autoCapitalize="none"
+        keyboardType="email-address"
+        autoComplete="username"
+        textContentType="username"
+      />
+      <Field
+        on="wall"
+        label="Ton mot de passe"
+        value={password}
+        onChangeText={setPassword}
+        error={wrong ? error : undefined}
+        secret
+        autoCapitalize="none"
+        autoComplete="current-password"
+        textContentType="password"
+        onSubmitEditing={() => void submit()}
+      />
+      <TextLink
+        label="Mot de passe oublié ?"
+        light
+        tight
+        onPress={() => router.push('/mot-de-passe-oublie')}
+      />
+      {error && !wrong ? (
+        <Note tone="error" on="wall">
+          {error}
+        </Note>
+      ) : null}
+      <Key label="Entrer" tall busy={busy} onPress={() => void submit()} />
     </Wall>
   );
 }
+
+const styles = StyleSheet.create({
+  newcomer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    columnGap: 6,
+  },
+  text: { fontFamily: theme.fonts.texte, fontSize: 17, color: theme.colors.etiquette },
+});

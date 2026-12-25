@@ -43,7 +43,7 @@ export const Field = forwardRef<
   const showCheck = right && !wall;
   return (
     <View style={[styles.field, containerStyle]}>
-      <Text style={wall ? styles.wallLabel : styles.label}>{label}</Text>
+      <Text style={wall ? wallField.label : styles.label}>{label}</Text>
       <View style={styles.row}>
         <TextInput
           ref={ref}
@@ -57,9 +57,9 @@ export const Field = forwardRef<
             styles.input,
             (secret || showCheck) && styles.withIcon,
             secret && showCheck && styles.withTwoIcons,
-            wall && styles.wallInput,
-            error ? (wall ? styles.wallError : styles.inputError) : null,
-            right ? (wall ? styles.wallOk : styles.inputOk) : null,
+            wall && wallField.input,
+            error ? (wall ? wallField.error : styles.inputError) : null,
+            right ? (wall ? wallField.ok : styles.inputOk) : null,
             input.style,
           ]}
         />
@@ -82,22 +82,8 @@ export const Field = forwardRef<
           )}
         </View>
       </View>
-      {wall && (error || hint) ? (
-        <View style={styles.wallLine}>
-          {error || right ? (
-            <Icon name={error ? 'alerte' : 'ok'} size={20} color={error ? WALL_ERROR : WALL_OK} />
-          ) : null}
-          <Text
-            style={[
-              styles.wallHint,
-              right && { color: WALL_OK },
-              error ? { color: WALL_ERROR } : null,
-            ]}
-            accessibilityRole={error ? 'alert' : undefined}
-          >
-            {error ?? hint}
-          </Text>
-        </View>
+      {wall ? (
+        <WallLine error={error} hint={hint} ok={right} />
       ) : error ? (
         <Text style={styles.error} accessibilityRole="alert">
           {error}
@@ -109,11 +95,52 @@ export const Field = forwardRef<
   );
 });
 
+/** Under a field on the wall: its error, or its hint, told by a colour and an icon too. */
+export function WallLine({
+  error,
+  hint,
+  ok = false,
+}: {
+  error?: string;
+  hint?: ReactNode;
+  ok?: boolean;
+}) {
+  if (!error && !hint) return null;
+  const right = ok && !error;
+  return (
+    <View style={styles.wallLine}>
+      {error || right ? (
+        <Icon name={error ? 'alerte' : 'ok'} size={20} color={error ? WALL_ERROR : WALL_OK} />
+      ) : null}
+      <Text
+        style={[styles.wallHint, right && { color: WALL_OK }, error ? { color: WALL_ERROR } : null]}
+        accessibilityRole={error ? 'alert' : undefined}
+      >
+        {error ?? hint}
+      </Text>
+    </View>
+  );
+}
+
 const c = theme.colors;
 const OK = '#2F5F5C';
 const ERROR = '#9B2C22';
 const WALL_OK = '#BFE3DF';
 const WALL_ERROR = '#FFB9AB';
+/** What a field looks like on the wall, whatever is typed in it. */
+export const wallField = StyleSheet.create({
+  label: { fontFamily: theme.fonts.texteFort, fontSize: 17, color: c.etiquette },
+  input: {
+    minHeight: 58,
+    borderWidth: 3,
+    borderColor: c.etiquette,
+    borderRadius: 7,
+    backgroundColor: c.papier,
+    fontSize: 19,
+  },
+  ok: { borderColor: '#8FC1BD' },
+  error: { borderColor: '#FF9C8A' },
+});
 const styles = StyleSheet.create({
   field: { gap: 4 },
   label: { fontFamily: theme.fonts.main, fontSize: 20, color: c.feutre },
@@ -133,17 +160,6 @@ const styles = StyleSheet.create({
   withTwoIcons: { paddingRight: 104 },
   inputError: { borderColor: ERROR },
   inputOk: { borderColor: OK },
-  wallLabel: { fontFamily: theme.fonts.texteFort, fontSize: 17, color: c.etiquette },
-  wallInput: {
-    minHeight: 58,
-    borderWidth: 3,
-    borderColor: c.etiquette,
-    borderRadius: 7,
-    backgroundColor: c.papier,
-    fontSize: 19,
-  },
-  wallOk: { borderColor: '#8FC1BD' },
-  wallError: { borderColor: '#FF9C8A' },
   wallLine: { flexDirection: 'row', gap: 8, paddingTop: 2 },
   wallHint: {
     flex: 1,

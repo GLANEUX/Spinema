@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput, View, type TextInputInstance } from '
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { theme } from '@spinema/shared';
 import { Icon } from './Icon';
+import { WallLine, wallField } from './Field';
 import { fromDate, parseBirthInput, toIsoDate, type BirthDate } from '../lib/accountRules';
 import { Text } from './Text';
 
@@ -13,9 +14,9 @@ const PLACEHOLDER: Record<Part, string> = { day: 'JJ', month: 'MM', year: 'AAAA'
 const NAME: Record<Part, string> = { day: 'Jour', month: 'Mois', year: 'Année' };
 
 /**
- * Birth date in three boxes that behave like one field: typing "05032002" fills them all (the
- * cursor jumps to the next box), deleting in an empty box goes back, a pasted date fills all
- * three, and the calendar key opens Android's date picker.
+ * Birth date, on the wall, in three boxes that behave like one field: typing "05032002" fills
+ * them all (the cursor jumps to the next box), deleting in an empty box goes back, a pasted date
+ * fills all three, and the calendar key opens Android's date picker.
  */
 export function BirthDateField({
   value,
@@ -94,16 +95,16 @@ export function BirthDateField({
     });
   }
 
-  const showCheck = ok && !error;
+  const right = ok && !error;
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>Date de naissance</Text>
+      <Text style={wallField.label}>Ta date de naissance</Text>
       <View style={styles.row}>
         {ORDER.map((part) => (
           <TextInput
             key={part}
             ref={refs[part]}
-            accessibilityLabel={`Date de naissance, ${NAME[part].toLowerCase()}`}
+            accessibilityLabel={`Ta date de naissance, ${NAME[part].toLowerCase()}`}
             accessibilityHint={error}
             value={value[part]}
             onChangeText={(text) => type(part, text)}
@@ -117,10 +118,11 @@ export function BirthDateField({
             placeholderTextColor="#6B6358"
             selectTextOnFocus
             style={[
+              wallField.input,
               styles.input,
               part === 'year' ? styles.year : styles.part,
-              error ? styles.inputError : null,
-              showCheck ? styles.inputOk : null,
+              error ? wallField.error : null,
+              right && wallField.ok,
             ]}
           />
         ))}
@@ -130,53 +132,33 @@ export function BirthDateField({
           onPress={openCalendar}
           style={styles.calendar}
         >
-          <Icon name={showCheck ? 'ok' : 'sortie'} color={showCheck ? OK : theme.colors.feutre} />
+          <Icon name="sortie" color={theme.colors.feutre} />
         </Pressable>
       </View>
-      {error ? (
-        <Text style={styles.error} accessibilityRole="alert">
-          {error}
-        </Text>
-      ) : hint ? (
-        <Text style={styles.hint}>{hint}</Text>
-      ) : null}
+      <WallLine error={error} hint={hint} ok={right} />
     </View>
   );
 }
 
-const c = theme.colors;
-const OK = '#2F5F5C';
-const ERROR = '#9B2C22';
 const styles = StyleSheet.create({
   field: { gap: 4 },
-  label: { fontFamily: theme.fonts.main, fontSize: 20, color: c.feutre },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: {
-    minHeight: theme.touche.zoneMin,
-    borderWidth: 2,
-    borderColor: c.feutre,
-    borderRadius: 4,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     textAlign: 'center',
     fontFamily: theme.fonts.texte,
-    fontSize: 16,
-    color: c.feutre,
+    color: theme.colors.feutre,
   },
   part: { flex: 1 },
   year: { flex: 1.6 },
-  inputError: { borderColor: ERROR },
-  inputOk: { borderColor: OK },
   calendar: {
-    minHeight: theme.touche.zoneMin,
-    minWidth: theme.touche.zoneMin,
+    width: 58,
+    height: 58,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: c.feutre,
-    borderRadius: 4,
-    backgroundColor: c.etiquette,
+    borderRadius: 7,
+    borderBottomWidth: 4,
+    borderBottomColor: theme.colors.moutardeOmbre,
+    backgroundColor: theme.colors.moutarde,
   },
-  error: { fontFamily: theme.fonts.texteFort, fontSize: 15, color: ERROR },
-  hint: { fontFamily: theme.fonts.texte, fontSize: 15, lineHeight: 20, color: '#4A443C' },
 });

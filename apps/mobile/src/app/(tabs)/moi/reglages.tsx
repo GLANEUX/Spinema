@@ -15,7 +15,11 @@ export default function Settings() {
   const plain = useComfort('plain');
   const calm = useComfort('calm');
   return (
-    <TabScreen title="Réglages" back={{ label: 'Moi', onPress: () => router.dismissTo('/moi') }}>
+    <TabScreen
+      help="moi"
+      title="Réglages"
+      back={{ label: 'Moi', onPress: () => router.dismissTo('/moi') }}
+    >
       <Page>
         <SwitchPanel>
           <SwitchLine

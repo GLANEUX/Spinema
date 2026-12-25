@@ -3,7 +3,9 @@ import { Text } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
+import * as SecureStore from 'expo-secure-store';
 import { authClient } from '../lib/auth';
+import { expectWelcome, goTo, startTour } from '../lib/guide';
 import RootLayout from '../app/_layout';
 import TabsLayout from '../app/(tabs)/_layout';
 import FindLayout from '../app/(tabs)/rechercher/_layout';
@@ -12,6 +14,11 @@ import MeLayout from '../app/(tabs)/moi/_layout';
 jest.mock('../lib/auth', () => ({
   scheme: 'spinema-test',
   authClient: { useSession: jest.fn() },
+}));
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(async () => null),
+  setItemAsync: jest.fn(async () => {}),
+  deleteItemAsync: jest.fn(async () => {}),
 }));
 const useSession = (authClient as unknown as { useSession: jest.Mock }).useSession;
 
@@ -36,7 +43,9 @@ const routes = {
   'carton/[id]': page('carton'),
   'carton/nouveau': page('nouveau carton'),
   'carton/ajouter': page('ajouter'),
+  aide: page('aide'),
   reinitialiser: page('reinitialiser'),
+  entree: page('entree'),
   connexion: page('connexion'),
   inscription: page('inscription'),
   'mot-de-passe-oublie': page('mot-de-passe-oublie'),
@@ -45,10 +54,12 @@ const routes = {
 
 describe('navigation guard', () => {
   it.each([
-    // Signed out: every protected address lands on the sign-in screen (no "Unmatched Route").
-    ['/', false, 'connexion'],
-    ['/moi', false, 'connexion'],
-    ['/film/12', false, 'connexion'],
+    // Signed out: every protected address lands at the entrance (no "Unmatched Route").
+    ['/', false, 'entree'],
+    ['/moi', false, 'entree'],
+    ['/film/12', false, 'entree'],
+    ['/aide', false, 'entree'],
+    ['/connexion?verifie=1', false, 'connexion'],
     ['/inscription', false, 'inscription'],
     // Signed in, including back from the verification e-mail link: the home screen.
     ['/', true, 'index'],
@@ -56,18 +67,19 @@ describe('navigation guard', () => {
     ['/inscription', true, 'index'],
     ['/a-voir', true, 'a-voir'],
     ['/categories', true, 'categories'],
+    ['/aide', true, 'aide'],
     ['/rechercher', true, 'rechercher'],
     ['/rechercher/populaires', true, 'rayon'],
     ['/rechercher/pour-toi', true, 'pour toi'],
-    ['/rechercher/pour-toi', false, 'connexion'],
-    ['/moi/vus', false, 'connexion'],
-    ['/carton/nouveau', false, 'connexion'],
+    ['/rechercher/pour-toi', false, 'entree'],
+    ['/moi/vus', false, 'entree'],
+    ['/carton/nouveau', false, 'entree'],
     ['/carton/nouveau', true, 'nouveau carton'],
-    ['/carton/ajouter?id=1', false, 'connexion'],
+    ['/carton/ajouter?id=1', false, 'entree'],
     ['/carton/ajouter?id=1', true, 'ajouter'],
     ['/carton/1', true, 'carton'],
     ['/moi/vus', true, 'vus'],
-    ['/moi/supprimer', false, 'connexion'],
+    ['/moi/supprimer', false, 'entree'],
     ['/moi', true, 'moi'],
     ['/film/12', true, 'film'],
     // The reset link works either way.
@@ -178,7 +190,7 @@ describe('start', () => {
       state = { data: null, isPending: false };
       listeners.forEach((l) => l());
     });
-    expect(screen.getByText('écran connexion')).toBeTruthy();
+    expect(screen.getByText('écran entree')).toBeTruthy();
   });
 });
 
@@ -203,5 +215,60 @@ describe('back from another app', () => {
     await act(() => set({ data: null, isPending: true }));
     await act(() => set({ data: null, isPending: false }));
     expect(screen.getByText('écran inscription')).toBeTruthy();
+  });
+});
+
+describe('Bobine, over the tabs', () => {
+  const hidden = () =>
+    screen.getByTestId('tabs', { includeHiddenElements: true }).props.importantForAccessibility;
+  const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+  afterEach(() => act(async () => goTo(null)));
+
+  it('welcomes the account just created, and nobody else', async () => {
+    const lou = { user: { email: 'lou@example.fr' } };
+    useSession.mockReturnValue({ data: lou, isPending: false });
+    const other = await renderRouter(routes, { initialUrl: '/' });
+    expect(screen.queryByText('Salut, moi c’est Bobine')).toBeNull();
+    expect(hidden()).toBe('auto');
+    await other.unmount();
+
+    await expectWelcome('Lou@example.fr');
+    // The phone kept it: this is what it reads when the app opens.
+    jest
+      .mocked(SecureStore.getItemAsync)
+      .mockImplementation(async (key) => (key === 'spinema_accueil' ? 'lou@example.fr' : null));
+    await renderRouter(routes, { initialUrl: '/' });
+    expect(await screen.findByText('Salut, moi c’est Bobine')).toBeTruthy();
+    // TalkBack reads Bobine, not the page behind.
+    expect(hidden()).toBe('no-hide-descendants');
+    await press('Passer l’accueil');
+    expect(screen.queryByText('Salut, moi c’est Bobine')).toBeNull();
+    expect(screen.getByText('écran index')).toBeTruthy();
+    expect(hidden()).toBe('auto');
+  });
+
+  it('shows the tabs round from the help page, without opening a second set of them', async () => {
+    useSession.mockReturnValue({ data: { user: {} }, isPending: false });
+    await renderRouter(routes, { initialUrl: '/moi' });
+    await act(async () => router.push('/aide'));
+    // What « Voir la visite » does.
+    await act(async () => {
+      router.dismissTo('/a-voir');
+      startTour();
+    });
+    const behind = { includeHiddenElements: true };
+    expect(screen.queryByText('écran aide', behind)).toBeNull();
+    expect(screen.getByText('écran a-voir', behind)).toBeTruthy();
+    expect(router.canDismiss()).toBe(false);
+    await fireEvent(screen.getByTestId('spotlight'), 'layout', {
+      nativeEvent: { layout: { width: 390, height: 844 } },
+    });
+    for (const tab of ['categories', 'index', 'rechercher', 'moi']) {
+      await press('Suivant');
+      expect(screen.getByText(`écran ${tab}`, behind)).toBeTruthy();
+    }
+    await press('Terminer');
+    expect(screen.getByText('écran moi')).toBeTruthy();
+    expect(router.canDismiss()).toBe(false);
   });
 });

@@ -11,6 +11,7 @@ import { SortRemote } from '../../components/SortRemote';
 import { TabScreen } from '../../components/TabScreen';
 import { getMyList } from '../../lib/films';
 import { filmCount } from '../../lib/format';
+import { drawFrom } from '../../lib/settings';
 import { sortFilms, tagOf } from '../../lib/sort';
 import { useFocusLoad } from '../../lib/useFocusLoad';
 import { useListSettings } from '../../lib/useListSettings';
@@ -31,6 +32,7 @@ export default function ToSee() {
 
   return (
     <TabScreen
+      help="a-voir"
       title="Mes films à voir"
       subtitle={data === null && !error ? 'Je range tes films…' : undefined}
     >
@@ -70,6 +72,11 @@ export default function ToSee() {
                 label="Rechercher des films"
                 icon="rechercher"
                 onPress={() => router.navigate('/rechercher')}
+              />
+              <Key
+                label="Piocher une surprise"
+                tone="dark"
+                onPress={() => void drawFrom({ kind: 'surprise' }).then(() => router.navigate('/'))}
               />
             </Empty>
           ) : undefined

@@ -56,7 +56,7 @@ export default function Find() {
   );
 
   return (
-    <TabScreen title={'On cherche quoi\u00a0?'}>
+    <TabScreen help="rechercher" title={'On cherche quoi\u00a0?'}>
       <View style={styles.search}>
         <SearchField value={query} onChange={setQuery} />
       </View>

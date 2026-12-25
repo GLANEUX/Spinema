@@ -15,6 +15,7 @@ import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono';
 import { theme } from '@spinema/shared';
 import { authClient } from '../lib/auth';
 import { loadComfort } from '../lib/comfort';
+import { loadWelcome } from '../lib/guide';
 import { useReduceMotion } from '../lib/useReduceMotion';
 import { VariantRibbon } from '../components/VariantRibbon';
 
@@ -32,7 +33,10 @@ export default function RootLayout() {
 
   // Before the first screen, or its handwriting would change under one's eyes.
   const [settled, setSettled] = useState(false);
-  useEffect(() => void loadComfort().then(() => setSettled(true)), []);
+  useEffect(
+    () => void Promise.all([loadComfort(), loadWelcome()]).then(() => setSettled(true)),
+    [],
+  );
   const still = useReduceMotion();
 
   // The session comes from expo-secure-store first, then from the API (docs/comptes.md).
@@ -78,8 +82,11 @@ export default function RootLayout() {
           <Stack.Screen name="carton/nouveau" options={up} />
           <Stack.Screen name="carton/ajouter" options={up} />
           <Stack.Screen name="carton/[id]" options={up} />
+          <Stack.Screen name="aide" options={up} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
+          {/* The first one is where a signed-out person lands. */}
+          <Stack.Screen name="entree" />
           <Stack.Screen name="connexion" />
           <Stack.Screen name="inscription" />
           <Stack.Screen name="verifie-ta-boite" />

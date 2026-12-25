@@ -42,6 +42,7 @@ export default function OpenShelf() {
 
   return (
     <TabScreen
+      help="rechercher"
       sign
       title={SHELF_NAMES[shelf.list]}
       back={{ label: 'Rechercher', onPress: () => router.dismissTo('/rechercher') }}

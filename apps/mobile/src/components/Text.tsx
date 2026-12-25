@@ -1,7 +1,9 @@
+import type { Ref } from 'react';
 import {
   StyleSheet,
   Text as NativeText,
   type StyleProp,
+  type TextInstance,
   type TextProps,
   type TextStyle,
 } from 'react-native';
@@ -29,7 +31,7 @@ export function inPrint(style: StyleProp<TextStyle>): TextStyle | undefined {
 }
 
 /** Every text of the app goes through here, so that « Écriture simple » changes them all. */
-export function Text({ style, ...props }: TextProps) {
+export function Text({ style, ...props }: TextProps & { ref?: Ref<TextInstance> }) {
   const plain = useComfort('plain');
   return <NativeText {...props} style={plain ? inPrint(style) : style} />;
 }

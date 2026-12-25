@@ -2,17 +2,23 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '@spinema/shared';
+import type { HelpTopic } from '../lib/help';
+import { HelpKey } from './HelpKey';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 import { Sign } from './Sign';
 import { Text } from './Text';
 
-/** A tab on the video club wall: logo, handwritten page title and its line under it. */
+/**
+ * A tab on the video club wall: logo, Bobine who explains the page, handwritten title and its line
+ * under it.
+ */
 export function TabScreen({
   title,
   subtitle,
   sign = false,
   back,
+  help,
   children,
 }: {
   title: string;
@@ -21,16 +27,19 @@ export function TabScreen({
   subtitle?: string;
   /** A page opened from a tab: the way back replaces the logo. */
   back?: { label: string; spoken?: string; onPress: () => void };
+  /** What Bobine explains here, if anything. */
+  help?: HelpTopic;
   children: ReactNode;
 }) {
   return (
     <SafeAreaView style={styles.wall} edges={['top', 'left', 'right']}>
       <View style={styles.head}>
-        {back ? <BackKey {...back} /> : <Logo size={18} />}
+        <View style={styles.top}>
+          {back ? <BackKey {...back} /> : <Logo size={18} />}
+          {help ? <HelpKey topic={help} /> : null}
+        </View>
         {sign ? (
-          <View style={styles.sign}>
-            <Sign page>{title}</Sign>
-          </View>
+          <Sign page>{title}</Sign>
         ) : (
           <Text style={styles.title} accessibilityRole="header">
             {title}
@@ -76,12 +85,17 @@ const styles = StyleSheet.create({
     fontSize: 28,
     lineHeight: 32,
     color: c.etiquette,
-    marginTop: 8,
   },
-  sign: { marginTop: 6 },
+  top: {
+    minHeight: theme.touche.zoneMin,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
   subtitle: { fontFamily: theme.fonts.texte, fontSize: 16, lineHeight: 22, color: '#C9BEB0' },
   back: {
-    alignSelf: 'flex-start',
+    flexShrink: 1,
     minHeight: theme.touche.zoneMin,
     flexDirection: 'row',
     alignItems: 'center',
@@ -91,5 +105,5 @@ const styles = StyleSheet.create({
     borderRadius: theme.touche.zoneMin / 2,
     backgroundColor: '#4A3A2F',
   },
-  backText: { fontFamily: theme.fonts.texteFort, fontSize: 16, color: c.etiquette },
+  backText: { flexShrink: 1, fontFamily: theme.fonts.texteFort, fontSize: 16, color: c.etiquette },
 });
