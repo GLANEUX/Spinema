@@ -31,7 +31,7 @@ if (variant !== 'development' && !apiUrl?.startsWith('https://')) {
  * preprod or main, and describe it in CHANGELOG.md. The numbers are explained in
  * docs/deploiement.md, « Numéros de version ».
  */
-const version = '0.2.0';
+const version = '0.3.0';
 /** Must increase with every build installed on a phone (CI passes the run number). */
 const versionCode = Number(process.env.BUILD_NUMBER ?? 1);
 
