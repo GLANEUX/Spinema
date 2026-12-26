@@ -1,15 +1,30 @@
-import { StyleSheet, View } from 'react-native';
+import type { Ref } from 'react';
+import { StyleSheet, View, type TextInstance } from 'react-native';
 import { theme } from '@spinema/shared';
 import { Text } from './Text';
 
 /** A lit sign of the video club, hung over its shelf; `page` for the title of an open shelf. */
-export function Sign({ children, page = false }: { children: string; page?: boolean }) {
+export function Sign({
+  children,
+  page = false,
+  ref,
+}: {
+  children: string;
+  page?: boolean;
+  /** Its words. */
+  ref?: Ref<TextInstance>;
+}) {
   return (
     <View style={styles.hung}>
       <View style={[styles.rod, { left: 24 }]} />
       <View style={[styles.rod, { right: 24 }]} />
       <View style={styles.sign}>
-        <Text style={[styles.name, page && styles.page]} accessibilityRole="header">
+        <Text
+          ref={ref}
+          style={[styles.name, page && styles.page]}
+          accessibilityRole="header"
+          maxFontSizeMultiplier={1.6}
+        >
           {children}
         </Text>
       </View>

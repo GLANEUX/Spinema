@@ -1,5 +1,5 @@
 import { CRITERION_LABELS, type Criterion } from '@spinema/shared';
-import { Lcd, RemoteShell, RemoteTop, RoundKey } from './RemoteShell';
+import { RemoteShell, RemoteTop, RoundKey } from './RemoteShell';
 import { RubberKey, RubberKeys } from './Rubber';
 import type { IconName } from './icons';
 
@@ -29,9 +29,11 @@ export function GroupRemote({
 }) {
   return (
     <RemoteShell visible={visible} onClose={onClose}>
-      <RemoteTop right={<RoundKey label="Fermer" icon="fermer" onPress={onClose} />}>
-        <Lcd big="Ranger par" small={CRITERION_LABELS[value]} />
-      </RemoteTop>
+      <RemoteTop
+        big="Ranger par"
+        small={CRITERION_LABELS[value]}
+        right={<RoundKey label="Fermer" icon="fermer" onPress={onClose} />}
+      />
       <RubberKeys label="Ranger par">
         {KEYS.map(([criterion, icon], i) => (
           <RubberKey

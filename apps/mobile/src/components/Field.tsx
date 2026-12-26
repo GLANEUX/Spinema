@@ -43,7 +43,10 @@ export const Field = forwardRef<
   const showCheck = right && !wall;
   return (
     <View style={[styles.field, containerStyle]}>
-      <Text style={wall ? wallField.label : styles.label}>{label}</Text>
+      {/* TalkBack reads it with the field, not twice. */}
+      <Text style={wall ? wallField.label : styles.label} importantForAccessibility="no">
+        {label}
+      </Text>
       <View style={styles.row}>
         <TextInput
           ref={ref}

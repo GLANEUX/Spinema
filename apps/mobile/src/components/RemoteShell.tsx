@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@spinema/shared';
+import { longestWord } from '../lib/fit';
 import { useLargeText } from '../lib/useLargeText';
 import { useReduceMotion } from '../lib/useReduceMotion';
 import { Icon } from './Icon';
@@ -52,36 +53,48 @@ export function RemoteShell({
   );
 }
 
-/** The top of a remote: its LCD between two round keys, or below them with large text. */
+/**
+ * The top of a remote: its green screen between two round keys, or below them with large text.
+ * TalkBack reads the screen again when it changes.
+ */
 export function RemoteTop({
   left,
   right,
-  children,
+  big,
+  small,
 }: {
   left?: ReactNode;
   right: ReactNode;
-  children: ReactNode;
+  /** The two lines of the screen. */
+  big: string;
+  small: string;
 }) {
   const large = useLargeText();
+  const { width, fontScale } = useWindowDimensions();
+  const beside = large ? 0 : (left ? 2 : 1) * (ROUND + GAP);
+  const room = Math.min(width * SHARE, MAX_WIDTH) - SIDES * 2 - beside - LCD_SIDES * 2;
+  // On a narrow phone, a long word is written smaller rather than cut in two.
+  const line = (text: string, size: number) => {
+    const word = longestWord(text, size, theme.fonts.led) * fontScale;
+    return (
+      <Text style={[styles.lcdText, { fontSize: size * Math.min(1, room / word) }]}>{text}</Text>
+    );
+  };
+  const screen = (
+    <View style={[styles.lcd, LCD_GLASS]} accessible accessibilityLiveRegion="polite">
+      {line(big, 18)}
+      {line(small, 14)}
+    </View>
+  );
   return (
     <>
       <View style={[styles.top, large && styles.apart]}>
         {left}
-        {large ? null : children}
+        {large ? null : screen}
         {right}
       </View>
-      {large ? <View style={styles.top}>{children}</View> : null}
+      {large ? <View style={styles.top}>{screen}</View> : null}
     </>
-  );
-}
-
-/** The green screen: TalkBack reads it again when it changes. */
-export function Lcd({ big, small }: { big: string; small: string }) {
-  return (
-    <View style={[styles.lcd, LCD_GLASS]} accessible accessibilityLiveRegion="polite">
-      <Text style={styles.lcdBig}>{big}</Text>
-      <Text style={styles.lcdSmall}>{small}</Text>
-    </View>
   );
 }
 
@@ -96,12 +109,13 @@ export function RoundKey({
   red?: boolean;
   onPress: () => void;
 }) {
+  const large = useLargeText();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={styles.roundWrap}
+      style={[styles.roundWrap, !large && { width: ROUND }]}
     >
       {({ pressed }): ReactNode => (
         <>
@@ -124,13 +138,21 @@ export const LCD_GLASS = {
   boxShadow: 'inset 0 3px 6px rgba(0, 0, 0, 0.65), 0 1px 0 rgba(255, 255, 255, 0.22)',
 } as const;
 
+/** The remote: its share of the screen, and what is left and right of its keys. */
+const SHARE = 0.84;
+const MAX_WIDTH = 360;
+const SIDES = 20;
+/** Its top: the round keys, and the edges of the green screen. */
+const ROUND = 64;
+const GAP = 12;
+const LCD_SIDES = 6;
 /** Every light and shadow below also has a plain colour, for the phones that cannot draw them. */
 const styles = StyleSheet.create({
   veil: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.4)', justifyContent: 'flex-end' },
   remote: {
     alignSelf: 'center',
-    width: '84%',
-    maxWidth: 360,
+    width: `${SHARE * 100}%`,
+    maxWidth: MAX_WIDTH,
     maxHeight: '90%',
     overflow: 'hidden',
     borderTopLeftRadius: 46,
@@ -149,10 +171,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#5A130E',
     backgroundImage: 'radial-gradient(60% 120% at 50% 0%, #a31f18, #3a0705 70%)',
   },
-  inner: { paddingHorizontal: 20, paddingTop: 16, gap: 18 },
-  top: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  inner: { paddingHorizontal: SIDES, paddingTop: 16, gap: 18 },
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: GAP },
   apart: { justifyContent: 'space-between' },
-  roundWrap: { minWidth: 58, alignItems: 'center', gap: 6, paddingTop: 3 },
+  roundWrap: { minWidth: ROUND, alignItems: 'center', gap: 6, paddingTop: 3 },
   round: {
     width: 50,
     height: 50,
@@ -171,24 +193,21 @@ const styles = StyleSheet.create({
     backgroundImage: 'radial-gradient(90% 80% at 45% 22%, #77777d, #3f3f44 45%, #1f1f22)',
   },
   sunk: { transform: [{ translateY: 3 }] },
-  roundText: { fontFamily: theme.fonts.texteFort, fontSize: 14, color: theme.colors.etiquette },
+  roundText: {
+    fontFamily: theme.fonts.texteFort,
+    fontSize: 14,
+    textAlign: 'center',
+    color: theme.colors.etiquette,
+  },
   lcd: {
     flex: 1,
     minHeight: 58,
-    paddingHorizontal: 6,
+    paddingHorizontal: LCD_SIDES,
     paddingVertical: 6,
     gap: 2,
   },
-  lcdBig: {
+  lcdText: {
     fontFamily: theme.fonts.led,
-    fontSize: 18,
-    textTransform: 'uppercase',
-    textAlign: 'center',
-    color: theme.colors.led,
-  },
-  lcdSmall: {
-    fontFamily: theme.fonts.led,
-    fontSize: 14,
     textTransform: 'uppercase',
     textAlign: 'center',
     color: theme.colors.led,

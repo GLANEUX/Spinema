@@ -3,7 +3,7 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import { Server as SocketServer } from 'socket.io';
-import type { Health } from '@spinema/shared';
+import type { Health } from '@spinema/shared/schemas';
 import type { Env } from './env';
 import { registerAccounts, type AccountsDeps } from './accounts';
 import { createFilmContext, registerFilms } from './films';

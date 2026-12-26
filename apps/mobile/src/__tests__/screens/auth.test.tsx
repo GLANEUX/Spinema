@@ -1,5 +1,5 @@
-import { BackHandler } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, BackHandler } from 'react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { authClient } from '../../lib/auth';
@@ -217,6 +217,35 @@ describe('Inscription', () => {
     // Nothing goes on until it is changed.
     await press('Continuer');
     expect(screen.getByText('Étape 1 sur 2')).toBeTruthy();
+  });
+
+  it('keeps it so when the check made before answers late', async () => {
+    let answer = (_: { data: { available: boolean } }) => {};
+    auth.isUsernameAvailable.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    auth.signUp.email.mockResolvedValue({
+      error: { code: 'USERNAME_IS_ALREADY_TAKEN', status: 400 },
+    });
+    await render(<SignUp />);
+    await first();
+    await waitFor(() => expect(auth.isUsernameAvailable).toHaveBeenCalled());
+    await second();
+    expect(await screen.findByText('Ce pseudo est déjà pris.')).toBeTruthy();
+    await act(async () => answer({ data: { available: true } }));
+    expect(screen.getByText('Ce pseudo est déjà pris.')).toBeTruthy();
+  });
+
+  it('says each step first, and each field once', async () => {
+    const read = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
+    await render(<SignUp />);
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText('Étape 1 sur 2, on fait connaissance ?')).toBeTruthy();
+    // The words above a field are its name: TalkBack does not stop on them too.
+    expect(screen.getByText('Ton pseudo').props.importantForAccessibility).toBe('no');
+    expect(screen.getByText('Ta date de naissance').props.importantForAccessibility).toBe('no');
+    await first();
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    expect(screen.getByLabelText('Étape 2 sur 2, pour te reconnecter')).toBeTruthy();
+    read.mockRestore();
   });
 
   it('goes back one step with its key or the phone’s, then out', async () => {

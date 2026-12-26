@@ -1,5 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type TextInstance,
+} from 'react-native';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
@@ -14,7 +21,7 @@ import { Note } from '../../components/Memo';
 import { NameField } from '../../components/NameField';
 import { SEEN_TAG } from '../../components/ShopPoster';
 import { SortRemote } from '../../components/SortRemote';
-import { BackKey } from '../../components/TabScreen';
+import { BackKey, TITLE_SCALE } from '../../components/TabScreen';
 import type { IconName } from '../../components/icons';
 import {
   deleteCollection,
@@ -24,12 +31,14 @@ import {
   messageOf,
   renameCollection,
 } from '../../lib/films';
+import { longestWord } from '../../lib/fit';
 import { filmCount } from '../../lib/format';
 import { drawFrom } from '../../lib/settings';
 import { sortFilms, tagOf } from '../../lib/sort';
 import { useFocusLoad } from '../../lib/useFocusLoad';
 import { useLargeText } from '../../lib/useLargeText';
 import { useListSettings } from '../../lib/useListSettings';
+import { useReadFirst } from '../../lib/useReadFirst';
 import { Text } from '../../components/Text';
 
 interface Opened {
@@ -63,6 +72,7 @@ export default function OpenBox() {
   const { id, key } = useLocalSearchParams<{ id: string; key?: string }>();
   const fetcher = useCallback((signal?: AbortSignal) => open(id, key, signal), [id, key]);
   const { data: box, setData, error: loadError, refreshing, refresh } = useFocusLoad(fetcher);
+  const title = useReadFirst<TextInstance>(box ? id : null);
   const { settings, change } = useListSettings('cartons');
   const [remote, setRemote] = useState(false);
   const [name, setName] = useState<string | null>(null);
@@ -190,7 +200,12 @@ export default function OpenBox() {
             <View style={styles.header}>
               {box ? (
                 name === null ? (
-                  <Text style={styles.title} accessibilityRole="header">
+                  <Text
+                    ref={title}
+                    style={styles.title}
+                    accessibilityRole="header"
+                    maxFontSizeMultiplier={TITLE_SCALE}
+                  >
                     {box.name}
                   </Text>
                 ) : (
@@ -303,6 +318,9 @@ function Tool({
   wide: boolean;
   onPress: () => void;
 }) {
+  const { fontScale } = useWindowDimensions();
+  // The longest of the three takes some room from the others.
+  const minWidth = Math.ceil(longestWord(label, 15) * fontScale) + 10;
   return (
     <Pressable
       accessibilityRole="button"
@@ -310,7 +328,7 @@ function Tool({
       onPress={onPress}
       style={({ pressed }) => [
         styles.tool,
-        wide ? styles.toolWide : styles.half,
+        wide ? styles.toolWide : [styles.half, { minWidth }],
         pressed && styles.pressed,
       ]}
     >

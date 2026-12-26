@@ -41,7 +41,7 @@ export function Opinion({
                 pressed && styles.down,
               ]}
             >
-              <Icon name={answer.icon} size={24} color={theme.colors.feutre} />
+              <Icon name={answer.icon} size={22} color={theme.colors.feutre} />
               <Text style={styles.label}>{answer.label}</Text>
               {on ? (
                 <View style={styles.tick}>
@@ -66,8 +66,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 6,
+    gap: 6,
+    paddingHorizontal: 3,
     borderWidth: 3,
     borderColor: theme.colors.feutre,
     borderRadius: 8,
@@ -75,7 +75,14 @@ const styles = StyleSheet.create({
   half: { flex: 1 },
   on: { backgroundColor: theme.colors.bleuVert },
   down: { transform: [{ translateY: 2 }] },
-  label: { fontFamily: theme.fonts.texteFort, fontSize: 16, color: theme.colors.feutre },
+  // « Pas pour moi » goes on a second line rather than over the edge of its key.
+  label: {
+    flexShrink: 1,
+    fontFamily: theme.fonts.texteFort,
+    fontSize: 15,
+    textAlign: 'center',
+    color: theme.colors.feutre,
+  },
   tick: {
     position: 'absolute',
     top: -9,

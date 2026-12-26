@@ -3,7 +3,8 @@ import { fromNodeHeaders } from 'better-auth/node';
 import { z } from 'zod';
 import type { Database } from '@spinema/db';
 import { and, eq, schema } from '@spinema/db';
-import { ageOn, usernameSchema } from '@spinema/shared';
+import { ageOn } from '@spinema/shared';
+import { usernameSchema } from '@spinema/shared/schemas';
 import { CLIENT_IP_HEADER, type Auth } from './auth';
 
 export interface AccountsDeps {

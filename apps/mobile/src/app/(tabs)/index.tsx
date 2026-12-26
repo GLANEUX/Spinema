@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -14,7 +14,7 @@ import { BoxSheet } from '../../components/BoxSheet';
 import { DrawRemote } from '../../components/DrawRemote';
 import { REMOTE_HINT } from '../../components/ListBar';
 import { Note } from '../../components/Memo';
-import { GoldKey, RubberKey, RubberKeys } from '../../components/Rubber';
+import { GoldKey, goldRoom, RubberKey, RubberKeys, type Gold } from '../../components/Rubber';
 import { TabScreen } from '../../components/TabScreen';
 import { Ticket } from '../../components/Ticket';
 import { TvReel, WaitingFilms } from '../../components/TvReel';
@@ -52,7 +52,7 @@ export default function Machine() {
   const [filing, setFiling] = useState(false);
   const boxesBefore = useRef<string[]>([]);
   const m = useMachine(remote);
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const large = useLargeText();
   const page = useRef<ScrollViewInstance>(null);
@@ -76,20 +76,20 @@ export default function Machine() {
   const room = height - insets.top - insets.bottom - AROUND - KEYS - TV_REST;
   const tv = Math.round(Math.max(172, Math.min(room, 292))) - (stage === 'result' ? 14 : 0);
 
+  const play: Gold = { label: 'Piocher', icon: 'piocher', onPress: m.pull };
+  const wait: Gold = { label: 'Patiente…', disabled: true, onPress: m.pull };
   /** What keeps the machine from drawing, and the golden key that helps. */
-  function hurdle(): { mood: 'tourne' | 'dort' | 'cherche'; text: string; key: ReactNode } | null {
-    const wait = <GoldKey label="Patiente…" disabled onPress={m.pull} />;
-    const search = (
-      <GoldKey label="Rechercher des films" icon="rechercher" smaller onPress={findFilms} />
-    );
+  function hurdle(): { mood: 'tourne' | 'dort' | 'cherche'; text: string; key: Gold } | null {
     if (!m.data)
       return m.loadError
         ? {
             mood: 'dort',
             text: m.loadError,
-            key: (
-              <GoldKey label="Réessayer" disabled={m.refreshing} onPress={() => void m.refresh()} />
-            ),
+            key: {
+              label: 'Réessayer',
+              disabled: m.refreshing,
+              onPress: () => void m.refresh(),
+            },
           }
         : { mood: 'tourne', text: 'Je branche la machine…', key: wait };
     if (surprising && m.surprise.stale)
@@ -97,11 +97,11 @@ export default function Machine() {
         ? {
             mood: 'dort',
             text: m.surprise.error,
-            key: <GoldKey label="Réessayer" onPress={m.surprise.again} />,
+            key: { label: 'Réessayer', onPress: m.surprise.again },
           }
         : { mood: 'cherche', text: 'Je cherche des films…', key: wait };
     if (pool.length >= MIN_POOL_SIZE) return null;
-    const stuck = <GoldKey label="Piocher" icon="piocher" disabled onPress={m.pull} />;
+    const stuck: Gold = { ...play, disabled: true };
     if (filterCount(settings) > 0)
       return {
         mood: 'cherche',
@@ -124,7 +124,12 @@ export default function Machine() {
           pool.length === 1
             ? 'Ajoute encore un film à voir, et je pourrai piocher.'
             : 'Ajoute deux films à voir, et je piocherai dedans. Ou tente une surprise !',
-        key: search,
+        key: {
+          label: 'Rechercher des films',
+          icon: 'rechercher',
+          smaller: true,
+          onPress: findFilms,
+        },
       };
     return {
       mood: 'cherche',
@@ -134,6 +139,7 @@ export default function Machine() {
   }
 
   const stop = stage === 'choose' ? hurdle() : null;
+  const gold = stage === 'spinning' ? wait : (stop?.key ?? play);
   const shown = winner ?? (stage === 'tonight' ? nowShowing?.film : undefined);
   const count = filmCount(pool.length);
   const [lcd, spoken] =
@@ -292,12 +298,12 @@ export default function Machine() {
               onPress={() => setRemote(true)}
             />
           </View>
-          <View ref={goldSpot} collapsable={false} style={large ? null : styles.fill}>
-            {stage === 'spinning' ? (
-              <GoldKey label="Patiente…" disabled onPress={m.pull} />
-            ) : (
-              (stop?.key ?? <GoldKey label="Piocher" icon="piocher" onPress={m.pull} />)
-            )}
+          <View
+            ref={goldSpot}
+            collapsable={false}
+            style={large ? null : [styles.golden, { minWidth: goldRoom(gold, fontScale) }]}
+          >
+            <GoldKey {...gold} />
           </View>
         </View>
       </>
@@ -402,9 +408,11 @@ const KEYS = 74 * 2 + 16 * 2;
 const AROUND = 126 + 82 + 14;
 const styles = StyleSheet.create({
   page: { paddingTop: 2, paddingBottom: 26 },
-  last: { flexDirection: 'row', gap: 14 },
-  stacked: { flexDirection: 'column' },
-  settings: { width: 104 },
+  last: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+  stacked: { flexDirection: 'column', flexWrap: 'nowrap' },
+  // The golden key takes what is left, or a row of its own; the other one then fills its row too.
+  settings: { flexGrow: 1, flexBasis: 104 },
+  golden: { flexGrow: 1000, flexBasis: 0 },
   fill: { flex: 1 },
   /** Over the TV: down here are the keys one presses next. */
   ticket: { position: 'absolute', left: 14, right: 14, top: 14 },

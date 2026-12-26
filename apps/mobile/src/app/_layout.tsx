@@ -4,14 +4,13 @@ import { StatusBar } from 'expo-status-bar';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
-import {
-  Archivo_400Regular,
-  Archivo_600SemiBold,
-  Archivo_900Black_Italic,
-} from '@expo-google-fonts/archivo';
-import { Caveat_700Bold } from '@expo-google-fonts/caveat';
-import { PermanentMarker_400Regular } from '@expo-google-fonts/permanent-marker';
-import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono';
+// One file at a time: the whole package would put every weight of the font in the APK.
+import { Archivo_400Regular } from '@expo-google-fonts/archivo/400Regular';
+import { Archivo_600SemiBold } from '@expo-google-fonts/archivo/600SemiBold';
+import { Archivo_900Black_Italic } from '@expo-google-fonts/archivo/900Black_Italic';
+import { Caveat_700Bold } from '@expo-google-fonts/caveat/700Bold';
+import { PermanentMarker_400Regular } from '@expo-google-fonts/permanent-marker/400Regular';
+import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono/600SemiBold';
 import { theme } from '@spinema/shared';
 import { authClient } from '../lib/auth';
 import { loadComfort } from '../lib/comfort';

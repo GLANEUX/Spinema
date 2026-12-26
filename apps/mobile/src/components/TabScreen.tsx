@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type TextInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '@spinema/shared';
 import type { HelpTopic } from '../lib/help';
+import { useReadFirst } from '../lib/useReadFirst';
 import { HelpKey } from './HelpKey';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
@@ -31,6 +32,10 @@ export function TabScreen({
   help?: HelpTopic;
   children: ReactNode;
 }) {
+  // A page says its name once, when it opens: later, the machine tells of its film instead. A tab
+  // is already named by its key.
+  const [opened] = useState(Boolean(back));
+  const name = useReadFirst<TextInstance>(opened ? 'opened' : null);
   return (
     <SafeAreaView style={styles.wall} edges={['top', 'left', 'right']}>
       <View style={styles.head}>
@@ -39,9 +44,16 @@ export function TabScreen({
           {help ? <HelpKey topic={help} /> : null}
         </View>
         {sign ? (
-          <Sign page>{title}</Sign>
+          <Sign page ref={name}>
+            {title}
+          </Sign>
         ) : (
-          <Text style={styles.title} accessibilityRole="header">
+          <Text
+            ref={name}
+            style={styles.title}
+            accessibilityRole="header"
+            maxFontSizeMultiplier={TITLE_SCALE}
+          >
             {title}
           </Text>
         )}
@@ -51,6 +63,9 @@ export function TabScreen({
     </SafeAreaView>
   );
 }
+
+/** Titles are already large: past this, their long words would be cut in two. */
+export const TITLE_SCALE = 1.6;
 
 /** The way back of a page opened from another. */
 export function BackKey({

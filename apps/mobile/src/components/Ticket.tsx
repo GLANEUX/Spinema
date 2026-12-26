@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 import { theme } from '@spinema/shared';
+import { useLargeText } from '../lib/useLargeText';
 import { useReduceMotion } from '../lib/useReduceMotion';
 import { Icon } from './Icon';
 import { Opinion, QUESTION } from './Opinion';
@@ -35,6 +36,8 @@ const shape = (w: number, h: number) =>
 export function Ticket({ message, onGone }: { message: TicketMessage; onGone: () => void }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const still = useReduceMotion();
+  // « Annuler » then goes under the message, which keeps the whole width.
+  const large = useLargeText();
   const rise = useRef(new Animated.Value(0)).current;
   const gone = useRef(onGone);
   gone.current = onGone;
@@ -83,9 +86,9 @@ export function Ticket({ message, onGone }: { message: TicketMessage; onGone: ()
           <Path d={shape(size.w, size.h)} fill={theme.colors.moutarde} />
         </Svg>
       ) : null}
-      <View style={styles.row}>
+      <View style={[styles.row, large && styles.stacked]}>
         <View
-          style={styles.words}
+          style={[styles.words, !large && styles.beside]}
           accessible
           accessibilityLiveRegion="polite"
           accessibilityLabel={onOpinion ? `${message.text}. ${QUESTION}` : message.text}
@@ -95,7 +98,7 @@ export function Ticket({ message, onGone }: { message: TicketMessage; onGone: ()
         </View>
         {message.undo ? (
           <>
-            {onOpinion ? null : (
+            {onOpinion || large ? null : (
               // Out of the flow: a line as tall as the ticket must not make it taller.
               <View style={styles.cut}>
                 <Svg width={3} height="100%" style={StyleSheet.absoluteFill}>
@@ -108,7 +111,7 @@ export function Ticket({ message, onGone }: { message: TicketMessage; onGone: ()
               accessibilityLabel="Annuler"
               accessibilityHint={`Revient sur : ${message.text}`}
               onPress={message.undo}
-              style={styles.undo}
+              style={[styles.undo, large && styles.under]}
             >
               <Icon name="annuler" size={22} color={theme.colors.feutre} />
               <Text style={styles.undoText}>Annuler</Text>
@@ -140,9 +143,10 @@ const styles = StyleSheet.create({
     filter: [{ dropShadow: { offsetX: 0, offsetY: 6, standardDeviation: 5, color: '#00000099' } }],
   },
   row: { minHeight: 76, flexDirection: 'row', alignItems: 'center' },
+  stacked: { flexDirection: 'column', alignItems: 'stretch' },
   asks: { gap: 9, paddingHorizontal: 24, paddingBottom: 14 },
+  beside: { flex: 1 },
   words: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -166,5 +170,6 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     paddingRight: 20,
   },
+  under: { alignSelf: 'flex-end' },
   undoText: { fontFamily: theme.fonts.texteFort, fontSize: 16, color: theme.colors.feutre },
 });

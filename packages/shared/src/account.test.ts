@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ageOn, birthDateSchema, isOldEnough, MINIMUM_AGE, usernameSchema } from './account';
+import { ageOn, isOldEnough, MINIMUM_AGE } from './account';
+import { birthDateSchema, usernameSchema } from './schemas';
 
 const on = (iso: string) => new Date(`${iso}T12:00:00Z`);
 

@@ -23,5 +23,7 @@ Spinema : app Android (Expo) + API TypeScript, en monorepo pnpm. Le plan produit
 - TypeScript reste en 6.0 tant que `typescript-eslint` ne supporte pas la 7.
 - L'interface suit la charte : des objets (télé, magnéto, télécommande, cassettes), pas de cartes ni de petits titres en capitales.
 - Textes : le composant `apps/mobile/src/components/Text.tsx`, jamais le `Text` de React Native (ESLint le refuse), pour que « Écriture simple » les change tous. Les réglages du téléphone sont dans `lib/comfort.ts`.
+- Une touche étroite réserve la largeur de son mot le plus long (`lib/fit.ts`) : Android coupe sinon le mot n'importe où. Le titre d'une page ouverte prend la lecture de TalkBack (`lib/useReadFirst.ts`).
+- L'app reste légère : pas de zod (`@spinema/shared/schemas` est pour l'API), et une police s'importe par son fichier (`@expo-google-fonts/archivo/600SemiBold`).
 - Icônes : seulement celles de `apps/mobile/src/components/icons.ts`, et jamais la même pour deux sens.
 - Aide de Bobine : les textes sont dans `apps/mobile/src/lib/help.ts` (chaque page, et « Toutes les questions »). Une page qui change y met à jour le sien. L'accueil et la visite passent par `lib/guide.ts`.

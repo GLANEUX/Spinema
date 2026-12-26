@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View, type TextInstance } from 'react-native';
 import { router } from 'expo-router';
 import { theme } from '@spinema/shared';
 import { Bobine } from '../components/Bobine';
@@ -7,11 +7,13 @@ import { Icon } from '../components/Icon';
 import { Key } from '../components/Key';
 import { Logo } from '../components/Logo';
 import { Note } from '../components/Memo';
+import { TITLE_SCALE } from '../components/TabScreen';
 import { Text } from '../components/Text';
 import { Wall } from '../components/Wall';
 import { startTour } from '../lib/guide';
 import { QUESTIONS } from '../lib/help';
 import { useLargeText } from '../lib/useLargeText';
+import { useReadFirst } from '../lib/useReadFirst';
 
 const MAIL = 'contact@spinema.fr';
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -21,6 +23,7 @@ export default function Help() {
   const [open, setOpen] = useState<number | null>(0);
   const [noMail, setNoMail] = useState(false);
   const large = useLargeText();
+  const title = useReadFirst<TextInstance>('help');
 
   return (
     <Wall
@@ -38,7 +41,12 @@ export default function Help() {
     >
       <View style={[styles.head, large && styles.stacked]}>
         <Bobine mood="salut" size={108} />
-        <Text style={[styles.title, !large && styles.fill]} accessibilityRole="header">
+        <Text
+          ref={title}
+          style={[styles.title, !large && styles.fill]}
+          accessibilityRole="header"
+          maxFontSizeMultiplier={TITLE_SCALE}
+        >
           Qu’est-ce que tu cherches&nbsp;?
         </Text>
       </View>

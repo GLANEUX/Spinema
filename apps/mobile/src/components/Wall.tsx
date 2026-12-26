@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type TextInstance } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '@spinema/shared';
-import { BackKey } from './TabScreen';
+import { useReadFirst } from '../lib/useReadFirst';
+import { BackKey, TITLE_SCALE } from './TabScreen';
 import { Text } from './Text';
 
 /**
@@ -15,6 +16,7 @@ export function Wall({
   back,
   aside,
   title,
+  spoken,
   children,
   foot,
 }: {
@@ -24,9 +26,12 @@ export function Wall({
   /** At the top right. */
   aside?: ReactNode;
   title?: string;
+  /** What TalkBack reads for the title, first of all, when it says more. */
+  spoken?: string;
   children: ReactNode;
   foot?: ReactNode;
 }) {
+  const name = useReadFirst<TextInstance>(title ?? null);
   return (
     <SafeAreaView style={styles.wall}>
       <KeyboardAwareScrollView
@@ -41,7 +46,13 @@ export function Wall({
           </View>
         ) : null}
         {title ? (
-          <Text style={styles.title} accessibilityRole="header">
+          <Text
+            ref={name}
+            style={styles.title}
+            accessibilityRole="header"
+            accessibilityLabel={spoken}
+            maxFontSizeMultiplier={TITLE_SCALE}
+          >
             {title}
           </Text>
         ) : null}
