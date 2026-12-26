@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { theme } from '@spinema/shared';
+import { longestWord } from '../lib/fit';
 import { useLargeText } from '../lib/useLargeText';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
@@ -13,6 +14,10 @@ export type PerRow = 1 | 2 | 3 | 4 | 5;
 const BASIS = { 1: '100%', 2: '40%', 3: '26%', 4: '19%', 5: '14%' } as const;
 /** With large text, fewer in a row. */
 const LARGE = { 1: 1, 2: 2, 3: 2, 4: 2, 5: 3 } as const;
+/** Past this, their words would not fit any more. */
+const MAX_SCALE = 1.5;
+/** Left and right of the words of a key. */
+const SIDES = 4;
 
 /** A set of rubber keys; its name shows above when it is not said elsewhere. */
 export function RubberKeys({
@@ -75,6 +80,8 @@ export function RubberKey({
   onPress?: () => void;
 }) {
   const large = useLargeText();
+  const { fontScale } = useWindowDimensions();
+  const size = perRow > 3 ? 15 : 16;
   const ink = on ? theme.colors.feutre : RUBBER_INK;
   const off = disabled || locked;
   return (
@@ -88,7 +95,12 @@ export function RubberKey({
       style={({ pressed }) => [
         styles.key,
         icon ? styles.tall : styles.short,
-        { flexBasis: BASIS[large ? LARGE[perRow] : perRow] },
+        {
+          flexBasis: BASIS[large ? LARGE[perRow] : perRow],
+          // Its longest word is never cut in two: the other keys of the row leave it their room.
+          minWidth:
+            Math.ceil(longestWord(label, size) * Math.min(fontScale, MAX_SCALE)) + SIDES * 2,
+        },
         on ? styles.keyOn : styles.keyOff,
         pressed && styles.sunk,
         off && !on && styles.off,
@@ -96,13 +108,8 @@ export function RubberKey({
     >
       {icon ? <Icon name={icon} size={28} color={ink} /> : null}
       <Text
-        style={[
-          styles.keyText,
-          perRow > 3 && styles.smaller,
-          { color: ink },
-          locked && styles.struck,
-        ]}
-        maxFontSizeMultiplier={1.5}
+        style={[styles.keyText, { fontSize: size, color: ink }, locked && styles.struck]}
+        maxFontSizeMultiplier={MAX_SCALE}
       >
         {label}
       </Text>
@@ -144,22 +151,26 @@ export function RubberBar({
   );
 }
 
-/** The golden key: what one came to do. */
-export function GoldKey({
-  label,
-  icon,
-  hint,
-  disabled = false,
-  smaller = false,
-  onPress,
-}: {
+export interface Gold {
   label: string;
   icon?: IconName;
   hint?: string;
   disabled?: boolean;
   smaller?: boolean;
   onPress: () => void;
-}) {
+}
+const GOLD = { icon: 30, gap: 8, sides: 8 } as const;
+const goldSize = (smaller?: boolean) => (smaller ? 20 : 22);
+/** The narrowest a golden key can be without cutting one of its words in two. */
+export const goldRoom = ({ label, icon, smaller }: Gold, fontScale: number) =>
+  Math.ceil(
+    longestWord(label, goldSize(smaller), theme.fonts.imprime) * Math.min(fontScale, MAX_SCALE),
+  ) +
+  (icon ? GOLD.icon + GOLD.gap : 0) +
+  GOLD.sides * 2;
+
+/** The golden key: what one came to do. */
+export function GoldKey({ label, icon, hint, disabled = false, smaller, onPress }: Gold) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -176,11 +187,11 @@ export function GoldKey({
       ]}
     >
       {icon ? (
-        <Icon name={icon} size={30} color={disabled ? GOLD_OFF_INK : theme.colors.feutre} />
+        <Icon name={icon} size={GOLD.icon} color={disabled ? GOLD_OFF_INK : theme.colors.feutre} />
       ) : null}
       <Text
-        style={[styles.goldText, smaller && styles.goldSmaller, disabled && styles.goldOffText]}
-        maxFontSizeMultiplier={1.5}
+        style={[styles.goldText, { fontSize: goldSize(smaller) }, disabled && styles.goldOffText]}
+        maxFontSizeMultiplier={MAX_SCALE}
       >
         {label}
       </Text>
@@ -222,7 +233,12 @@ export function Rocker({
               style={[styles.side, on ? styles.sideDown : styles.sideUp]}
             >
               <View style={[styles.lamp, on && styles.lampOn]} />
-              <Text style={[styles.sideText, on && styles.sideTextOn]}>{side}</Text>
+              <Text
+                style={[styles.sideText, on && styles.sideTextOn]}
+                maxFontSizeMultiplier={MAX_SCALE}
+              >
+                {side}
+              </Text>
             </Pressable>
           );
         })}
@@ -241,7 +257,7 @@ const styles = StyleSheet.create({
   close: { rowGap: 12, columnGap: 10 },
   key: {
     flexGrow: 1,
-    paddingHorizontal: 4,
+    paddingHorizontal: SIDES,
     paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
@@ -264,8 +280,7 @@ const styles = StyleSheet.create({
   },
   off: { opacity: 0.5 },
   sunk: { transform: [{ translateY: 3 }] },
-  keyText: { fontFamily: theme.fonts.texteFort, fontSize: 16, textAlign: 'center' },
-  smaller: { fontSize: 15 },
+  keyText: { fontFamily: theme.fonts.texteFort, textAlign: 'center' },
   struck: { textDecorationLine: 'line-through' },
   bar: {
     minHeight: 56,
@@ -281,8 +296,8 @@ const styles = StyleSheet.create({
     minHeight: 74,
     borderRadius: 18,
     flexDirection: 'row',
-    gap: 11,
-    paddingHorizontal: 10,
+    gap: GOLD.gap,
+    paddingHorizontal: GOLD.sides,
   },
   goldOn: {
     backgroundColor: '#DDA947',
@@ -298,11 +313,9 @@ const styles = StyleSheet.create({
   goldText: {
     flexShrink: 1,
     fontFamily: theme.fonts.imprime,
-    fontSize: 22,
     textAlign: 'center',
     color: theme.colors.feutre,
   },
-  goldSmaller: { fontSize: 20 },
   goldOffText: { color: GOLD_OFF_INK },
   rocker: {
     flexDirection: 'row',

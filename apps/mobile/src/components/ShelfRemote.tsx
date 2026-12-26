@@ -3,7 +3,7 @@ import { DECADES, DISCOVER_LISTS, type DecadeKey } from '@spinema/shared';
 import type { Shelf } from '../lib/films';
 import { GENRE_IDS, SHELF_NAMES, decadeName, filterShort } from '../lib/shelves';
 import { GenreBar, GenreKeys } from './GenreKeys';
-import { Lcd, RemoteShell, RemoteTop, RoundKey } from './RemoteShell';
+import { RemoteShell, RemoteTop, RoundKey } from './RemoteShell';
 import { RubberKey, RubberKeys } from './Rubber';
 
 const NONE = { genres: [], decade: null } satisfies Partial<Shelf>;
@@ -41,6 +41,8 @@ export function ShelfRemote({
   return (
     <RemoteShell visible={visible} onClose={close}>
       <RemoteTop
+        big={SHELF_NAMES[shelf.list]}
+        small={filterShort(shelf) || 'Sans filtre'}
         left={
           <RoundKey
             label="Tout enlever"
@@ -50,9 +52,7 @@ export function ShelfRemote({
           />
         }
         right={<RoundKey label="Fermer" icon="fermer" onPress={close} />}
-      >
-        <Lcd big={SHELF_NAMES[shelf.list]} small={filterShort(shelf) || 'Sans filtre'} />
-      </RemoteTop>
+      />
       {byGenre ? (
         <GenreKeys
           genres={GENRE_IDS}

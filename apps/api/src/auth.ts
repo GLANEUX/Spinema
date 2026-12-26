@@ -6,13 +6,12 @@ import { expo } from '@better-auth/expo';
 import type { Database } from '@spinema/db';
 import { schema } from '@spinema/db';
 import {
-  birthDateSchema,
   isOldEnough,
   MINIMUM_AGE,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
-  usernameSchema,
 } from '@spinema/shared';
+import { birthDateSchema, usernameSchema } from '@spinema/shared/schemas';
 import type { Env } from './env';
 import { createKeyedLimiter, LIMITS } from './limits';
 import type { MailContent, Mailer, MailTemplates } from './mail-contract';

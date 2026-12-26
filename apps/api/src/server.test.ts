@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { io as connect } from 'socket.io-client';
-import { healthSchema } from '@spinema/shared';
+import { healthSchema } from '@spinema/shared/schemas';
 import { buildServer, loggerOptions, type ServerDeps } from './server';
 import { redactUrl } from './log';
 import { LIMITS, createMessageLimiter } from './limits';

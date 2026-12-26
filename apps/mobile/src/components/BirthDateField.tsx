@@ -98,7 +98,10 @@ export function BirthDateField({
   const right = ok && !error;
   return (
     <View style={styles.field}>
-      <Text style={wallField.label}>Ta date de naissance</Text>
+      {/* TalkBack reads it with each of the three boxes. */}
+      <Text style={wallField.label} importantForAccessibility="no">
+        Ta date de naissance
+      </Text>
       <View style={styles.row}>
         {ORDER.map((part) => (
           <TextInput

@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  BackHandler,
-  StyleSheet,
-  View,
-  type TextInputInstance,
-} from 'react-native';
+import { BackHandler, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { router } from 'expo-router';
 import { PASSWORD_MIN_LENGTH, theme } from '@spinema/shared';
 import { BirthDateField } from '../components/BirthDateField';
@@ -63,15 +57,16 @@ export default function SignUp() {
     }
     setPseudo('checking');
     let current = true;
+    // Late, it does not take back what the sign-up itself just answered.
+    const tell = (answer: Pseudo) => {
+      if (current) setPseudo((known) => (known === 'taken' ? known : answer));
+    };
     const timer = setTimeout(() => {
       authClient
         .isUsernameAvailable({ username: wanted })
-        .then((res) => {
-          if (current)
-            setPseudo(res.data?.available === false ? 'taken' : res.data ? 'free' : 'idle');
-        })
+        .then((res) => tell(res.data?.available === false ? 'taken' : res.data ? 'free' : 'idle'))
         // Offline or limited: say nothing now, the sign-up itself will tell.
-        .catch(() => current && setPseudo('idle'));
+        .catch(() => tell('idle'));
     }, PSEUDO_CHECK_DELAY);
     return () => {
       current = false;
@@ -82,7 +77,6 @@ export default function SignUp() {
   // The phone's back key goes back one step before it leaves the page.
   useEffect(() => {
     if (step === 1) return;
-    AccessibilityInfo.announceForAccessibility('Étape 2 sur 2, pour te reconnecter');
     const key = BackHandler.addEventListener('hardwareBackPress', () => {
       setStep(1);
       return true;
@@ -157,6 +151,7 @@ export default function SignUp() {
         back={{ onPress: leavePage }}
         aside={steps}
         title={'On fait connaissance\u00a0?'}
+        spoken="Étape 1 sur 2, on fait connaissance ?"
         foot={<Key label="Continuer" tall onPress={goOn} />}
       >
         {/* A drawing of what is typed below: TalkBack reads the field. */}
@@ -199,6 +194,7 @@ export default function SignUp() {
       back={{ spoken: 'Retour à l’étape 1', onPress: () => setStep(1) }}
       aside={steps}
       title="Pour te reconnecter"
+      spoken="Étape 2 sur 2, pour te reconnecter"
       foot={<Key label="Créer mon compte" tall busy={busy} onPress={() => void submit()} />}
     >
       <Field

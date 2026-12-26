@@ -11,7 +11,8 @@ Toutes les pages sont dessinées et choisies. Une PR par étape, l'app marche à
 - [x] Rechercher et « Pour toi » : vidéo-club et ses quatre rayons, filtres sur la télécommande, « J'ai aimé / Pas pour moi », recommandations (premier rayon, bas de la fiche film, « Surprise »)
 - [x] Moi : la cassette à ton nom, déjà vus (tous ou aimés, triés), réglages (sons, vibrations, écriture simple, moins d'animations), compte et changement de mot de passe
 - [x] Accueil, visite guidée, aide de Bobine (et sa ligne « Demander à Bobine » dans « Moi »), connexion
-- [ ] Vérification finale : lecteur d'écran, grands textes, vitesse, sur un vrai téléphone
+- [x] Vérification finale dans le code : lecteur d'écran (ordre, noms, rien lu deux fois), mots jamais coupés de 320 à 412 de large et jusqu'au double de la taille, poids de l'app
+- [ ] Vérification finale sur un vrai téléphone : TalkBack, grands textes, vitesse
 - [ ] La refonte reprend la variante préprod et remplace la V0.1
 
 ## Étape 1 : socle (en cours)
@@ -91,7 +92,6 @@ Toutes les pages sont dessinées et choisies. Une PR par étape, l'app marche à
 10. Finitions, sauvegardes hors serveur et v1.0
 
 - [x] Finitions de l'app : réessayer après une erreur (Machine, Étagère, Trouver), textes de chargement, TalkBack (classification lue, rôles des touches, télécommande, résultat annoncé), zones de toucher, grandes polices, images plus légères
-- [ ] Lenteurs à surveiller sur de longues listes : étagère et carton dans un ScrollView (passer en FlatList au-delà de quelques centaines de films), rechargement de la Machine à chaque retour sur l'onglet
 - [x] Relectures de sécurité du 21 et du 22/12/2026 : comptes, données, limites, porte du staging, CI, serveur (attaques rejouées sur une copie locale)
 - [ ] Avant la prod : liens des e-mails en `https://spinema.fr/…` vérifiés par Android (App Links) plutôt que `spinema://`, qu'une autre app peut réclamer ; n'accepter que le schéma de prod sur l'API de prod
 - [ ] Avec les salons : limiter les connexions temps réel par personne et les couper à la déconnexion (aujourd'hui sans effet : aucun événement n'est envoyé)

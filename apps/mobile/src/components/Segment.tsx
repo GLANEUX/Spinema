@@ -55,12 +55,13 @@ const c = theme.colors;
 const styles = StyleSheet.create({
   box: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 4,
     padding: 4,
     borderRadius: 9,
     backgroundColor: '#14110F',
   },
-  stacked: { flexDirection: 'column' },
+  stacked: { flexDirection: 'column', flexWrap: 'nowrap' },
   side: {
     minHeight: theme.touche.zoneMin,
     flexDirection: 'row',
@@ -70,7 +71,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: 6,
   },
-  half: { flex: 1 },
+  // Half of the row each; a long name takes the whole of it instead of going past its edge.
+  half: { flexGrow: 1, minWidth: '48%' },
   on: { backgroundColor: c.etiquette },
-  text: { fontFamily: theme.fonts.texteFort, fontSize: 16 },
+  text: { flexShrink: 1, fontFamily: theme.fonts.texteFort, fontSize: 16 },
 });

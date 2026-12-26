@@ -4,10 +4,10 @@
  */
 import {
   ageOn,
+  isUsername,
   MINIMUM_AGE,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
-  usernameSchema,
 } from '@spinema/shared';
 
 // Same rules as the API: they come from @spinema/shared.
@@ -49,7 +49,7 @@ export type SignUpErrors = Partial<Record<'email' | 'username' | 'password' | 'b
 export function checkSignUp(input: SignUpInput, today: Date = new Date()): SignUpErrors {
   const errors: SignUpErrors = {};
   if (!EMAIL.test(input.email.trim())) errors.email = 'Cette adresse e-mail ne semble pas valide.';
-  if (!usernameSchema.safeParse(input.username.trim()).success) {
+  if (!isUsername(input.username.trim())) {
     errors.username = 'Ton pseudo : 3 à 20 caractères, lettres, chiffres, « _ », « . » ou « - ».';
   }
   const passwordError = checkPassword(input.password);

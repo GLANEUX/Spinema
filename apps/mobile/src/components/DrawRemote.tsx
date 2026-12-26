@@ -5,7 +5,7 @@ import { NO_FILTER, RUNTIMES, highestFor, isLocked, type MachineSettings } from 
 import { SHELF_NAMES } from '../lib/shelves';
 import { certificationLabel } from './CertBadge';
 import { GenreBar, GenreKeys } from './GenreKeys';
-import { Lcd, RemoteShell, RemoteTop, RoundKey } from './RemoteShell';
+import { RemoteShell, RemoteTop, RoundKey } from './RemoteShell';
 import { Rocker, RubberKey, RubberKeys } from './Rubber';
 
 const short = (c: Certification) => (c === 'TP' ? 'TP' : `-${c}`);
@@ -45,17 +45,13 @@ export function DrawRemote({
   return (
     <RemoteShell visible={visible} onClose={close}>
       <RemoteTop
+        big={surprising ? 'Surprise' : filmCount(count)}
+        small={surprising ? SHELF_NAMES[list] : count > 1 ? 'prêts' : count === 1 ? 'prêt' : 'ici'}
         left={
           <RoundKey label="Tout enlever" icon="arret" red onPress={() => onChange(NO_FILTER)} />
         }
         right={<RoundKey label="Fermer" icon="fermer" onPress={close} />}
-      >
-        {surprising ? (
-          <Lcd big="Surprise" small={SHELF_NAMES[list]} />
-        ) : (
-          <Lcd big={filmCount(count)} small={count > 1 ? 'prêts' : count === 1 ? 'prêt' : 'ici'} />
-        )}
-      </RemoteTop>
+      />
 
       {byGenre ? (
         <GenreKeys

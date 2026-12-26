@@ -1,5 +1,5 @@
-import { AccessibilityInfo, Alert, Linking } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, Alert, Linking, StyleSheet } from 'react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type {
   AutoBox,
@@ -484,6 +484,20 @@ describe('Fiche film', () => {
     expect(screen.getByText('Non classé')).toBeTruthy();
     expect(screen.queryByText(/Titre original/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Bande-annonce' })).toBeNull();
+  });
+
+  it('is read from its title, which is said once, and its closing key comes early', async () => {
+    const read = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
+    api.getFilm.mockResolvedValue(film({ title: 'Court', posterPath: null }));
+    await render(<FilmPage />);
+    // Without a poster, the title is drawn on it as well.
+    expect(await screen.findAllByText('Court')).toHaveLength(1);
+    await waitFor(() => expect(read).toHaveBeenCalledWith(expect.anything(), 'focus'));
+    expect(read).toHaveBeenCalledTimes(1);
+    // Android reads what overlaps from the left.
+    const place = screen.getByRole('button', { name: 'Fermer la fiche' }).parent;
+    expect(StyleSheet.flatten(place?.props.style).left).toBeLessThan(0);
+    read.mockRestore();
   });
 
   it('says why it cannot open, retries, and closes', async () => {

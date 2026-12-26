@@ -9,6 +9,7 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
+  type TextInstance,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
@@ -26,9 +27,11 @@ import { Ticket } from '../../components/Ticket';
 import { WatchList } from '../../components/WatchList';
 import type { IconName } from '../../components/icons';
 import { knownFilm } from '../../lib/films';
+import { longestWord } from '../../lib/fit';
 import { formatDay, formatNote, formatRuntime, listOf, sinceDate } from '../../lib/format';
 import { useFilmPage } from '../../lib/useFilmPage';
 import { useMyFilms } from '../../lib/useMyFilms';
+import { useReadFirst } from '../../lib/useReadFirst';
 import { useReduceMotion } from '../../lib/useReduceMotion';
 import { Text } from '../../components/Text';
 
@@ -64,6 +67,7 @@ export default function FilmPage() {
   const { film, closeFilms } = page;
   // What the list already showed, while the rest is on its way.
   const cover: FilmSummary | undefined = film ?? knownFilm(tmdbId);
+  const title = useReadFirst<TextInstance>(cover ? tmdbId : null);
 
   function openBoxes() {
     boxesBefore.current = film?.collectionIds ?? [];
@@ -116,6 +120,7 @@ export default function FilmPage() {
                 {cover ? (
                   // Already large: past this, long words would be cut in two.
                   <Text
+                    ref={title}
                     style={styles.title}
                     accessibilityRole="header"
                     maxFontSizeMultiplier={1.25}
@@ -150,7 +155,7 @@ export default function FilmPage() {
                 ) : (
                   <>
                     {cover ? (
-                      <View style={styles.poster}>
+                      <View style={styles.poster} importantForAccessibility="no-hide-descendants">
                         <PosterArt film={cover} still />
                       </View>
                     ) : null}
@@ -181,14 +186,22 @@ export default function FilmPage() {
             </View>
           ) : null}
         </ScrollView>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Fermer la fiche"
-          onPress={close}
-          style={[styles.close, { top: insets.top + 54 }]}
+        {/* TalkBack goes through what overlaps from the left: a hair before the page, this key
+            comes first instead of after the last film. */}
+        <View
+          style={[styles.first, { top: insets.top + 54 }]}
+          pointerEvents="box-none"
+          collapsable={false}
         >
-          <Icon name="fermer" />
-        </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Fermer la fiche"
+            onPress={close}
+            style={styles.close}
+          >
+            <Icon name="fermer" />
+          </Pressable>
+        </View>
       </Animated.View>
       {page.ticket ? (
         <View style={[styles.ticket, { bottom: insets.bottom + 18 }]}>
@@ -212,8 +225,10 @@ export default function FilmPage() {
   );
 }
 
+const TRAILER = 'Bande-annonce';
 /** Everything printed on the back of the box; `children` are the keys, in the middle. */
 function Content({ film, children }: { film: Film; children: ReactNode }) {
+  const { fontScale } = useWindowDimensions();
   const origin = [
     film.countryNames.join(', '),
     film.releaseDate ? formatDay(film.releaseDate) : null,
@@ -224,11 +239,20 @@ function Content({ film, children }: { film: Film; children: ReactNode }) {
   return (
     <>
       <View style={styles.pictures}>
-        <View style={styles.poster}>
+        {/* Its title, drawn when there is no poster, is already read above. */}
+        <View style={styles.poster} importantForAccessibility="no-hide-descendants">
           <PosterArt film={film} still />
         </View>
         {film.backdropPath || film.trailerYoutubeKey ? (
-          <View style={styles.side}>
+          // With large text, under the poster rather than « annonce » cut in two.
+          <View
+            style={[
+              styles.side,
+              film.trailerYoutubeKey
+                ? { minWidth: Math.ceil(longestWord(TRAILER, 16) * fontScale) + 50 }
+                : null,
+            ]}
+          >
             {film.backdropPath ? (
               <View style={styles.backdrop}>
                 <Image
@@ -240,7 +264,7 @@ function Content({ film, children }: { film: Film; children: ReactNode }) {
             ) : null}
             {film.trailerYoutubeKey ? (
               <Key
-                label="Bande-annonce"
+                label={TRAILER}
                 icon="lecture"
                 compact
                 accessibilityHint="S’ouvre dans YouTube"
@@ -321,13 +345,21 @@ function Act({
   opens?: boolean;
   onPress: () => void;
 }) {
+  const { fontScale } = useWindowDimensions();
+  // The longest of the three takes some room from the others.
+  const minWidth = Math.ceil(longestWord(label, 14) * fontScale) + 12;
   return (
     <Pressable
       accessibilityRole={opens ? 'button' : 'togglebutton'}
       accessibilityState={opens ? undefined : { checked: on }}
       accessibilityLabel={opens && on ? `${label}, déjà rangé` : label}
       onPress={onPress}
-      style={({ pressed }) => [styles.act, on && styles.actOn, pressed && styles.actDown]}
+      style={({ pressed }) => [
+        styles.act,
+        { minWidth },
+        on && styles.actOn,
+        pressed && styles.actDown,
+      ]}
     >
       <Icon name={icon} size={26} color={c.feutre} />
       <Text style={styles.actText}>{label}</Text>
@@ -394,10 +426,9 @@ const styles = StyleSheet.create({
   },
   paper: { flexGrow: 1, backgroundColor: '#F1E8D4' },
   stripes: { height: 16 },
+  // Over the edge of the box: it hides less of what scrolls under it.
+  first: { position: 'absolute', left: -1, right: 6, alignItems: 'flex-end' },
   close: {
-    position: 'absolute',
-    // Over the edge of the box: it hides less of what scrolls under it.
-    right: 6,
     width: theme.touche.zoneMin,
     height: theme.touche.zoneMin,
     borderRadius: theme.touche.zoneMin / 2,
@@ -416,7 +447,7 @@ const styles = StyleSheet.create({
     lineHeight: 35,
     color: c.feutre,
   },
-  pictures: { flexDirection: 'row', gap: 10 },
+  pictures: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   poster: {
     width: 106,
     height: 156,

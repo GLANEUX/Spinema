@@ -1,5 +1,5 @@
 import { SORT_KEYS, SORTS, type Sort, type Sorts } from '../lib/sort';
-import { Lcd, RemoteShell, RemoteTop, RoundKey } from './RemoteShell';
+import { RemoteShell, RemoteTop, RoundKey } from './RemoteShell';
 import { Rocker, RubberKey, RubberKeys } from './Rubber';
 
 /**
@@ -24,14 +24,11 @@ export function SortRemote({
   return (
     <RemoteShell visible={visible} onClose={onClose}>
       <RemoteTop
+        big={sort ? current.label : 'Sans tri'}
+        small={current.orders[sort?.reversed ? 1 : 0]}
         left={<RoundKey label="Sans tri" icon="arret" red onPress={() => onChange(null)} />}
         right={<RoundKey label="Fermer" icon="fermer" onPress={onClose} />}
-      >
-        <Lcd
-          big={sort ? current.label : 'Sans tri'}
-          small={current.orders[sort?.reversed ? 1 : 0]}
-        />
-      </RemoteTop>
+      />
 
       <RubberKeys label="Trier par">
         {SORT_KEYS.map((key, i) => (
