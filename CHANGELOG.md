@@ -2,6 +2,16 @@
 
 Une section par version, avec le même nom que son tag : la CI la recopie sur la page de téléchargement. Les numéros sont expliqués dans [docs/deploiement.md](docs/deploiement.md#numéros-de-version).
 
+## V0.4
+
+La vérification finale de la refonte. Elle s'installe par-dessus « Spinema refonte » (V0.3), avec le même compte et les mêmes films.
+
+- **Grands textes et petits écrans** : les mots ne sont plus coupés en deux sur les touches, les télécommandes et la fiche d'un film. S'il manque de la place, la touche passe à la ligne.
+- **Télécommandes** : leur écran vert affiche les mots longs en entier, comme « TENDANCES ».
+- **Lecteur d'écran** : une page dit son titre en s'ouvrant, un champ n'est plus lu deux fois, et « Fermer » vient au début de la fiche d'un film.
+- **Inscription** : « Ce pseudo est déjà pris » reste affiché tant que le pseudo n'a pas changé.
+- **Une app plus légère** : moins de polices et moins de code à charger.
+
 ## V0.3
 
 Toute l'app est refaite, page par page. Elle s'installe par-dessus « Spinema refonte » (V0.2), avec le même compte et les mêmes films.
